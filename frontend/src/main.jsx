@@ -3,7 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { AuthProvider } from './context/AuthContext'
+import { applyAppDocumentBranding } from './branding'
 import './index.css'
+
+applyAppDocumentBranding()
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
