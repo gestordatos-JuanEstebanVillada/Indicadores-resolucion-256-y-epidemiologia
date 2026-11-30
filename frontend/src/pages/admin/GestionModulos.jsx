@@ -177,7 +177,7 @@ export default function GestionModulos() {
 
   return (
     <div className="space-y-8">
-      <div>
+      <div data-tour="modulos-header">
         <h2 className="text-2xl font-bold text-gray-800">Gestión de módulos</h2>
         <p className="mt-1 max-w-2xl text-sm text-gray-500">
           Catálogo de áreas de indicadores. Al renombrar un código, el backend actualiza
@@ -199,7 +199,10 @@ export default function GestionModulos() {
       {loading ? (
         <p className="text-sm text-gray-500">Cargando módulos…</p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+          data-tour="modulos-list"
+        >
           {modulos.map((modulo) => {
             const Icon = resolveModuloIcon(modulo.icono);
             return (

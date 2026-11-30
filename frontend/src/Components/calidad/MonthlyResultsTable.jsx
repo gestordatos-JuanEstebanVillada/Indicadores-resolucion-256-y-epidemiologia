@@ -12,7 +12,10 @@ export default function MonthlyResultsTable({
   formatIndicator,
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-sm ring-1 ring-gray-100">
+    <section
+      data-tour="form-monthly-table"
+      className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-sm ring-1 ring-gray-100"
+    >
       <div className="flex items-center justify-between border-b border-gray-200 px-6 py-5">
         <div>
           <h3 className="text-base font-semibold text-gray-900">

@@ -521,7 +521,7 @@ export default function PlanesMejora() {
 
     <div className="space-y-6">
 
-      <div>
+      <div data-tour="planes-header">
 
         <h2 className="text-2xl font-bold text-gray-800">Gestión de planes de mejora</h2>
 
@@ -540,6 +540,8 @@ export default function PlanesMejora() {
         className="flex flex-wrap gap-2 border-b border-gray-200 pb-1"
 
         aria-label="Secciones de planes de mejora"
+
+        data-tour="planes-filters"
 
       >
 
@@ -725,7 +727,7 @@ export default function PlanesMejora() {
 
           ) : (
 
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" data-tour="planes-table">
 
               <table className="w-full text-sm">
 

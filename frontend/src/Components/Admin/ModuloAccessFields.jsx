@@ -107,7 +107,7 @@ export default function ModuloAccessFields({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-tour="accesos-modulos-toggle">
       <label className="block text-sm text-gray-700">
         Jerarquía (ROL)
         <select

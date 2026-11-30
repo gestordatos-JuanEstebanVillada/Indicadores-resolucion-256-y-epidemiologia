@@ -99,6 +99,7 @@ export default function CrearModulo({ onCreated }) {
 
   return (
     <form
+      data-tour="modulos-create"
       onSubmit={handleSubmit}
       className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4"
     >

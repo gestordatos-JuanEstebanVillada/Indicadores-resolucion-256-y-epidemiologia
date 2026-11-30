@@ -4,6 +4,8 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { AuthProvider } from './context/AuthContext'
 import { applyAppDocumentBranding } from './branding'
+import 'driver.js/dist/driver.css'
+import './styles/driver-theme.css'
 import './index.css'
 
 applyAppDocumentBranding()

@@ -6,7 +6,10 @@ export default function FormActions({
   readOnly = false,
 }) {
   return (
-    <div className="mt-8 flex flex-col-reverse gap-3 border-t border-gray-100 pt-6 sm:flex-row sm:items-center sm:justify-end">
+    <div
+      data-tour="form-actions"
+      className="mt-8 flex flex-col-reverse gap-3 border-t border-gray-100 pt-6 sm:flex-row sm:items-center sm:justify-end"
+    >
       <button
         type="button"
         onClick={onCancel}

@@ -24,10 +24,13 @@ export default function MetaInstitucionalFields({
   }
 
   return (
-    <fieldset className={`border-0 p-0 ${className}`}>
+    <fieldset
+      data-tour="form-meta"
+      className={`border-0 p-0 ${className}`}
+    >
       <span className="mb-2 block text-sm font-medium text-gray-700">{label}</span>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] sm:items-end">
-        <label className="block text-xs text-gray-600">
+        <label className="block text-xs text-gray-600" data-tour="form-meta-operador">
           Operador
           <select
             value={draft.operador}
@@ -44,7 +47,7 @@ export default function MetaInstitucionalFields({
           </select>
         </label>
 
-        <label className="block text-xs text-gray-600">
+        <label className="block text-xs text-gray-600" data-tour="form-meta-valor">
           Valor meta
           <input
             type="number"
@@ -57,7 +60,10 @@ export default function MetaInstitucionalFields({
           />
         </label>
 
-        <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700">
+        <label
+          data-tour="form-meta-porcentaje"
+          className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700"
+        >
           <input
             type="checkbox"
             checked={draft.esPorcentaje}

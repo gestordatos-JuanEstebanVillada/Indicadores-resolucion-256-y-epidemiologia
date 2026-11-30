@@ -6,7 +6,7 @@ export default function Resolucion256Header({
   onBack,
 }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between" data-tour="form-header">
       <div className="flex items-center gap-4">
         <button
           type="button"
@@ -27,7 +27,7 @@ export default function Resolucion256Header({
         </div>
       </div>
 
-      <div>
+      <div data-tour="form-year">
         <label className="text-xs text-gray-500 block mb-1">
           Año
         </label>

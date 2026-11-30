@@ -82,7 +82,7 @@ export default function NotificationBell() {
 
   return (
     <>
-      <div className="relative" ref={panelRef}>
+      <div className="relative" ref={panelRef} data-tour="header-notifications">
         <button
           type="button"
           onClick={() => {

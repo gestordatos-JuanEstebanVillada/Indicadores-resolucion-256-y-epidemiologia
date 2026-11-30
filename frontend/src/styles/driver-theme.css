@@ -1,0 +1,89 @@
+/* Tema institucional sobre Driver.js */
+.driver-tour-popover,
+.driver-popover {
+  z-index: 10050 !important;
+}
+
+.driver-overlay {
+  z-index: 10040 !important;
+}
+
+.driver-popover {
+  background: #ffffff !important;
+  color: #1f2937 !important;
+  border-radius: 1rem !important;
+  border: 1px solid #e5e7eb !important;
+  box-shadow:
+    0 10px 15px -3px rgba(0, 0, 0, 0.08),
+    0 4px 6px -4px rgba(0, 0, 0, 0.06) !important;
+  padding: 1rem 1.15rem !important;
+  max-width: 22rem !important;
+  font-family: inherit !important;
+}
+
+.driver-popover-title {
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  color: #141e3c !important;
+  margin-bottom: 0.35rem !important;
+  letter-spacing: 0.01em;
+}
+
+.driver-popover-description {
+  font-size: 0.875rem !important;
+  line-height: 1.5 !important;
+  color: #4b5563 !important;
+}
+
+.driver-popover-progress-text {
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  color: #e11d48 !important;
+}
+
+.driver-popover-footer {
+  margin-top: 0.85rem !important;
+}
+
+.driver-popover-footer button {
+  border-radius: 0.75rem !important;
+  font-size: 0.8125rem !important;
+  font-weight: 600 !important;
+  padding: 0.45rem 0.85rem !important;
+  text-shadow: none !important;
+}
+
+.driver-popover-next-btn,
+.driver-popover-close-btn-done {
+  background-color: #e11d48 !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+
+.driver-popover-next-btn:hover,
+.driver-popover-close-btn-done:hover {
+  background-color: #be123c !important;
+}
+
+.driver-popover-prev-btn {
+  background: #ffffff !important;
+  color: #374151 !important;
+  border: 1px solid #d1d5db !important;
+}
+
+.driver-popover-prev-btn:hover {
+  background: #f9fafb !important;
+}
+
+.driver-popover-close-btn {
+  color: #9ca3af !important;
+}
+
+.driver-popover-close-btn:hover {
+  color: #6b7280 !important;
+}
+
+.driver-active-element,
+.driver-active-element * {
+  pointer-events: none;
+}

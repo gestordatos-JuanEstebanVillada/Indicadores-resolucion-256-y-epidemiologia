@@ -331,7 +331,10 @@ export default function MainDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div
+        className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+        data-tour="dashboard-header"
+      >
         <div>
           <h2 className="text-2xl font-bold text-gray-800">
             Panel general — {tituloModulo}
@@ -340,7 +343,10 @@ export default function MainDashboard() {
             KPIs y gráficos según sus accesos en Indicadores.
           </p>
         </div>
-        <label className="flex flex-col gap-1 text-sm text-gray-600 sm:min-w-[220px]">
+        <label
+          className="flex flex-col gap-1 text-sm text-gray-600 sm:min-w-[220px]"
+          data-tour="dashboard-modulo-filter"
+        >
           <span className="text-xs font-semibold uppercase text-gray-500">
             Módulo
           </span>
@@ -359,7 +365,10 @@ export default function MainDashboard() {
         </label>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div
+        className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4"
+        data-tour="dashboard-kpis"
+      >
         <KpiCard
           icon={Activity}
           label="Indicadores activos (vista actual)"
@@ -385,7 +394,10 @@ export default function MainDashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div
+        className="grid grid-cols-1 gap-6 lg:grid-cols-2"
+        data-tour="dashboard-charts"
+      >
         <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
           <h3 className="text-sm font-semibold text-gray-800">
             Distribución de indicadores por módulo
@@ -417,7 +429,10 @@ export default function MainDashboard() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+      <div
+        className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm"
+        data-tour="dashboard-directory"
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h3 className="text-lg font-semibold text-gray-800">

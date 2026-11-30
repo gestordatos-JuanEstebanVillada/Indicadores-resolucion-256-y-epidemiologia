@@ -486,7 +486,7 @@ export default function ModuleIaasCharts() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div data-tour="graficos-header">
         <h2 className="text-2xl font-bold text-gray-800">
           Gráficos de Epidemiología (IAAS)
         </h2>
@@ -510,7 +510,10 @@ export default function ModuleIaasCharts() {
       ) : (
         <>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div
+        className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+        data-tour="graficos-select-indicador"
+      >
         <label className="block text-sm font-medium text-gray-700">
           Indicador a graficar
           <select
@@ -533,7 +536,7 @@ export default function ModuleIaasCharts() {
               {availableYears.join(", ") || "—"}
             </span>
             {metaValue !== null && (
-              <span>
+              <span data-tour="graficos-meta-line">
                 <strong className="text-gray-800">Meta:</strong>{" "}
                 {selectedGroup.versions[0]?.meta_institucional}
               </span>
@@ -547,7 +550,10 @@ export default function ModuleIaasCharts() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div
+          className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+          data-tour="graficos-chart-comportamiento"
+        >
           <div className="mb-4 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-pink-50">
               <LineChart size={20} className="text-pink-600" />
@@ -567,7 +573,10 @@ export default function ModuleIaasCharts() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div
+          className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+          data-tour="graficos-chart-volumen"
+        >
           <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-pink-50">

@@ -5,6 +5,10 @@ import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "../../Components/layout/Sidebar";
 
 import NotificationBell from "../../Components/Notifications/NotificationBell";
+import TourErrorBoundary from "../../Components/tour/TourErrorBoundary";
+import TourGuideShell from "../../Components/tour/TourGuideShell";
+import { TourProvider } from "../../context/TourContext";
+import { SISTEMA_ROL_LABELS, getJerarquia } from "../../utils/authRoles";
 import NoModulosActivos from "../../Components/NoModulosActivos";
 import { useAuth } from "../../context/AuthContext";
 import { esAdminGlobal, getUserModulos } from "../../utils/authRoles";
@@ -110,19 +114,25 @@ export default function Dashboard() {
 
 
 
+  const jerarquia = getJerarquia();
+  const rolLabel =
+    SISTEMA_ROL_LABELS[jerarquia] || jerarquia || "Usuario";
+
   return (
 
+    <TourProvider>
+    <TourErrorBoundary>
     <div className="min-h-screen flex bg-[#f6f7f9]">
 
       <Sidebar />
 
 
 
-      <main className="flex-1 min-w-0">
+      <main className="relative flex-1 min-w-0">
 
-        <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8">
+        <header className="relative z-40 flex h-20 items-center justify-between border-b border-gray-200 bg-white px-8">
 
-          <div>
+          <div data-tour="header-welcome">
 
             <h1 className="text-xl font-semibold text-gray-800">{getTitle()}</h1>
 
@@ -140,11 +150,18 @@ export default function Dashboard() {
 
 
 
-          <NotificationBell />
+          <div className="flex items-center gap-3">
+            <span
+              data-tour="header-user-role"
+              className="hidden rounded-lg border border-pink-100 bg-pink-50 px-3 py-1.5 text-xs font-semibold text-pink-700 sm:inline-block"
+            >
+              {rolLabel}
+            </span>
+            <TourGuideShell />
+            <NotificationBell />
+          </div>
 
         </header>
-
-
 
         <section className="p-8">
 
@@ -159,6 +176,8 @@ export default function Dashboard() {
       </main>
 
     </div>
+    </TourErrorBoundary>
+    </TourProvider>
 
   );
 

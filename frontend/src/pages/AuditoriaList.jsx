@@ -142,7 +142,7 @@ export default function AuditoriaList() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div data-tour="auditoria-header">
         <h2 className="text-2xl font-bold text-gray-800">Historial de auditoría</h2>
         <p className="mt-1 text-sm text-gray-500">
           Registro de creaciones, ediciones y eliminaciones en indicadores, planes y usuarios.
@@ -158,7 +158,7 @@ export default function AuditoriaList() {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3" data-tour="auditoria-filters">
         <input
           type="search"
           placeholder="Buscar en detalle, usuario, módulo…"
@@ -216,7 +216,10 @@ export default function AuditoriaList() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+      <div
+        className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+        data-tour="auditoria-table"
+      >
         {loading ? (
           <p className="p-8 text-center text-sm text-gray-500">Cargando historial…</p>
         ) : filtered.length === 0 ? (

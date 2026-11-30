@@ -125,6 +125,7 @@ function IndicatorRow({
       {versionsForYear.map((version, versionIndex) => (
         <tr
           key={version.id}
+          data-tour={versionIndex === 0 ? "indicadores-card" : undefined}
           className={`align-top ${versionIndex > 0 ? "bg-pink-50/30" : ""}`}
         >
           <td className="max-w-xl px-5 py-4 font-medium text-gray-800">
@@ -158,6 +159,7 @@ function IndicatorRow({
                 onChange={(event) =>
                   setSelectedYear(Number(event.target.value))
                 }
+                data-tour="indicadores-year-filter"
                 className="rounded border border-gray-300 py-1 px-2 text-sm text-gray-800 outline-none focus:border-pink-400 focus:ring-2 focus:ring-pink-100"
               >
                 {availableYears.map((year) => (
@@ -176,12 +178,15 @@ function IndicatorRow({
           </td>
 
           <td className="px-5 py-4">
-            <div className="flex justify-end gap-2">
+            <div
+              className="flex justify-end gap-2"
+            >
               {canMutate ? (
                 <>
                   <button
                     type="button"
                     onClick={() => startEditing(version)}
+                    data-tour={versionIndex === 0 ? "indicador-btn-editar" : undefined}
                     className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
                   >
                     <Edit3 size={15} /> Editar
@@ -189,6 +194,7 @@ function IndicatorRow({
                   <button
                     type="button"
                     onClick={() => startNewVersion(version)}
+                    data-tour={versionIndex === 0 ? "indicador-btn-nueva-mes" : undefined}
                     className="inline-flex items-center gap-2 rounded-lg bg-pink-600 px-3 py-2 text-xs font-medium text-white hover:bg-pink-700"
                   >
                     <Plus size={15} /> Nueva desde mes
@@ -198,6 +204,7 @@ function IndicatorRow({
               <button
                 type="button"
                 onClick={() => setPreview(group)}
+                data-tour={versionIndex === 0 ? "indicador-btn-vista-previa" : undefined}
                 className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
               >
                 <Eye size={15} /> Vista previa
@@ -565,7 +572,7 @@ export default function Indicadores() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div data-tour="indicadores-header">
         <h2 className="text-2xl font-bold text-gray-800">Indicadores</h2>
         {!canMutate ? (
           <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -586,13 +593,16 @@ export default function Indicadores() {
       {loading ? (
         <p className="text-sm text-gray-500">Cargando indicadores...</p>
       ) : versions.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
+        <div
+          data-tour="indicadores-empty"
+          className="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500"
+        >
           Aún no hay indicadores guardados.
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
           <div className="border-b border-gray-100 bg-white p-4">
-            <label className="relative block max-w-md">
+            <label className="relative block max-w-md" data-tour="indicadores-search">
               <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="search"
@@ -603,7 +613,7 @@ export default function Indicadores() {
               />
             </label>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" data-tour="indicadores-table">
             <table className="min-w-full text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                 <tr>
@@ -641,7 +651,7 @@ export default function Indicadores() {
           onMouseDown={(event) => event.stopPropagation()}
           className="max-h-[92vh] w-full max-w-6xl flex flex-col rounded-xl bg-white shadow-xl overflow-hidden"
         >
-          <div className="overflow-y-auto p-6 space-y-4">
+          <div className="overflow-y-auto p-6 space-y-4" data-tour="indicadores-edit-form">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-gray-800">
               {editingId !== null ? "Editar versión" : "Crear nueva versión"}
@@ -696,7 +706,10 @@ export default function Indicadores() {
           </div>
           <div>
             <h4 className="mb-2 text-sm font-semibold text-gray-700">Resultados mensuales</h4>
-            <div className="overflow-x-auto rounded-lg border border-gray-200">
+            <div
+              className="overflow-x-auto rounded-lg border border-gray-200"
+              data-tour="indicadores-monthly-capture"
+            >
               <table className="min-w-full text-sm">
                 <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500"><tr><th className="px-3 py-2">Mes</th><th className="px-3 py-2">Numerador</th><th className="px-3 py-2">Denominador</th><th className="px-3 py-2">Indicador</th><th className="px-3 py-2">Requiere plan</th></tr></thead>
                 <tbody className="divide-y divide-gray-100">
@@ -755,6 +768,7 @@ export default function Indicadores() {
                 type="button"
                 onClick={deleteVersion}
                 disabled={isSubmitting}
+                data-tour="indicadores-delete"
                 className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-60"
               >
                 <Trash2 size={16} /> Eliminar
@@ -769,8 +783,9 @@ export default function Indicadores() {
       {preview && (
         <ModalOverlay onBackdropClick={(event) => closeOnBackdrop(event, closePreview)}>
           <div
+            data-tour="modal-vista-previa"
             onMouseDown={(event) => event.stopPropagation()}
-            className="max-h-[92vh] w-full max-w-6xl flex flex-col rounded-xl bg-white shadow-xl overflow-hidden"
+            className="relative z-[40] max-h-[92vh] w-full max-w-6xl flex flex-col rounded-xl bg-white shadow-xl overflow-hidden"
           >
             <div className="overflow-y-auto p-6">
             <div className="mb-4 flex items-center justify-between">
@@ -787,7 +802,9 @@ export default function Indicadores() {
               <button
                 type="button"
                 onClick={() => setPreview(null)}
+                data-tour="modal-vista-previa-close"
                 className="text-gray-400 hover:text-gray-700"
+                aria-label="Cerrar vista previa"
               >
                 <X size={18} />
               </button>
@@ -841,7 +858,10 @@ export default function Indicadores() {
                     </div>
                   </div>
 
-                  <div className="overflow-x-auto p-4">
+                  <div
+                    className="overflow-x-auto p-4"
+                    data-tour="modal-vista-previa-tabla"
+                  >
                     <table className="min-w-full text-sm">
                       <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
                         <tr>
@@ -889,7 +909,12 @@ export default function Indicadores() {
                                 version.meta_institucional
                               )}
                             </td>
-                            <td className="px-3 py-2">
+                            <td
+                              className="px-3 py-2"
+                              data-tour={
+                                index === 0 ? "modal-switch-requiere-plan" : undefined
+                              }
+                            >
                               <MesRequierePlanCell
                                 row={row}
                                 metaInstitucional={version.meta_institucional}

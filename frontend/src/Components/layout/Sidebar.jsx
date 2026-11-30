@@ -143,6 +143,13 @@ export default function Sidebar() {
           key={item.path}
           to={item.path}
           end={item.path === "/app"}
+          data-tour={
+            item.path === "/app"
+              ? "sidebar-dashboard"
+              : item.path === "/app/planes-mejora"
+                ? "sidebar-planes-mejora"
+                : undefined
+          }
           className={({ isActive }) => navLinkBaseClass(isActive, collapsed)}
         >
           <Icon size={20} strokeWidth={1.8} />
@@ -190,6 +197,15 @@ export default function Sidebar() {
               <NavLink
                 key={subItem.path}
                 to={subItem.path}
+                data-tour={
+                  subItem.name === "Formulario"
+                    ? "sidebar-modulo-formulario"
+                    : subItem.name === "Indicadores"
+                      ? "sidebar-modulo-indicadores"
+                      : subItem.name === "Gráficos"
+                        ? "sidebar-modulo-graficos"
+                        : undefined
+                }
                 className={({ isActive }) => `
                   flex
                   items-center
@@ -264,7 +280,10 @@ export default function Sidebar() {
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+      <nav
+        className="flex-1 overflow-y-auto p-3 space-y-1"
+        data-tour="sidebar-modulos"
+      >
         <SectionTitle collapsed={collapsed} first>
           Módulos
         </SectionTitle>
@@ -276,6 +295,7 @@ export default function Sidebar() {
             {canAccessGestionAccesos() ? (
               <NavLink
                 to="/app/gestion-accesos"
+                data-tour="sidebar-gestion-accesos"
                 className={({ isActive }) => navLinkBaseClass(isActive, collapsed)}
               >
                 <Users size={20} strokeWidth={1.8} />
@@ -287,6 +307,7 @@ export default function Sidebar() {
             {canAccessGestionModulos() ? (
               <NavLink
                 to="/app/gestion-modulos"
+                data-tour="sidebar-gestion-modulos"
                 className={({ isActive }) => navLinkBaseClass(isActive, collapsed)}
               >
                 <LayoutGrid size={20} strokeWidth={1.8} />
@@ -303,6 +324,7 @@ export default function Sidebar() {
             <SectionTitle collapsed={collapsed}>Trazabilidad y registros</SectionTitle>
             <NavLink
               to="/app/auditoria"
+              data-tour="sidebar-auditoria"
               className={({ isActive }) => navLinkBaseClass(isActive, collapsed)}
             >
               <ScrollText size={20} strokeWidth={1.8} />
@@ -327,6 +349,7 @@ export default function Sidebar() {
 
         <button
           type="button"
+          data-tour="sidebar-logout"
           onClick={logout}
           className={`
             w-full

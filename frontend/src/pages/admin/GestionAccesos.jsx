@@ -276,14 +276,14 @@ export default function GestionAccesos() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+        <div data-tour="accesos-header">
           <h2 className="text-2xl font-bold text-gray-800">Gestión de accesos</h2>
           <p className="mt-1 max-w-2xl text-sm text-gray-500">
             Usuarios con permisos en Indicadores. Para dar acceso a alguien que aún no
             aparece, use el buscador institucional.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" data-tour="accesos-assign">
           {esAdminGlobal() ? (
             <button
               type="button"
@@ -307,6 +307,7 @@ export default function GestionAccesos() {
 
       <input
         type="search"
+        data-tour="accesos-search"
         placeholder="Buscar por usuario o nombre…"
         value={filter}
         onChange={(event) => setFilter(event.target.value)}
@@ -319,7 +320,10 @@ export default function GestionAccesos() {
         </p>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+      <div
+        className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+        data-tour="accesos-list"
+      >
         {loading ? (
           <p className="p-8 text-center text-sm text-gray-500">Cargando usuarios…</p>
         ) : filteredUsers.length === 0 ? (
@@ -540,7 +544,7 @@ export default function GestionAccesos() {
                   setAssignForm((current) => ({ ...current, accesos }))
                 }
               />
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2" data-tour="accesos-save">
                 <button
                   type="button"
                   onClick={closeAssignModal}
