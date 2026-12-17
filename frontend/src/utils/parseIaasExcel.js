@@ -1,11 +1,9 @@
 import * as XLSX from "xlsx";
-import {
-  calculateIndicatorValue,
-  getMultiplier,
-} from "./formatIndicator";
+import { calculateIndicatorValue } from "./formatIndicator";
+import { parseFormulaFactor } from "./indicatorFormula";
 import { MODULO_EPIDEMIOLOGIA, normalizeObservatorioForPayload } from "./moduleConstants";
 
-export { getMultiplier };
+export { parseFormulaFactor as getMultiplier };
 
 /**
  * Parser para el formato tablero "INDICADORES IAAS" (Epidemiología).

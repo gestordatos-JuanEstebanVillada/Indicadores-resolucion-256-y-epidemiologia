@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
+import { formatIndicatorDisplay } from "../utils/formatIndicator";
+
 function normalizeKey(value) {
   return (value || "")
     .normalize("NFD")
@@ -9,11 +11,8 @@ function normalizeKey(value) {
     .toLowerCase();
 }
 
-function formatValor(valor) {
-  if (valor == null || Number.isNaN(Number(valor))) {
-    return "—";
-  }
-  return Number(valor).toFixed(2);
+function formatValor(valor, metaInstitucional, formula) {
+  return formatIndicatorDisplay(valor, metaInstitucional, formula || "");
 }
 
 export default function IncidenciasIndicadorBadge({ incidencias, selectedGroup }) {
@@ -42,6 +41,7 @@ export default function IncidenciasIndicadorBadge({ incidencias, selectedGroup }
   }, [incidencias, selectedGroup]);
 
   const count = incidenciasDelIndicador.length;
+  const displayFormula = selectedGroup?.versions?.[0]?.formula ?? "";
 
   if (count === 0) {
     return (
@@ -83,7 +83,11 @@ export default function IncidenciasIndicadorBadge({ incidencias, selectedGroup }
                 </span>
                 <span className="mt-0.5 block text-gray-600">
                   Meta: {inc.meta_institucional?.trim() || "—"} · Obtenido:{" "}
-                  {formatValor(inc.valor_obtenido)}
+                  {formatValor(
+                    inc.valor_obtenido,
+                    inc.meta_institucional,
+                    displayFormula
+                  )}
                 </span>
               </li>
             ))}

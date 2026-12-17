@@ -14,6 +14,8 @@ class CalidadRow(BaseModel):
 class CalidadCreate(BaseModel):
     indicador: Optional[str] = None
     formula: Optional[str] = None
+    multiplicador: Optional[int] = None
+    decimales: Optional[int] = None
     meta_institucional: Optional[str] = None
     observatorio: Optional[str] = None
     modulo: Optional[str] = None
@@ -35,6 +37,8 @@ class CalidadOut(BaseModel):
 class IndicadorVersionCreate(BaseModel):
     indicador: str
     formula: Optional[str] = None
+    multiplicador: Optional[int] = None
+    decimales: Optional[int] = None
     meta_institucional: Optional[str] = None
     observatorio: Optional[str] = None
     modulo: Optional[str] = None
@@ -45,6 +49,8 @@ class IndicadorVersionCreate(BaseModel):
 class IndicadorVersionUpdate(BaseModel):
     indicador: Optional[str] = None
     formula: Optional[str] = None
+    multiplicador: Optional[int] = None
+    decimales: Optional[int] = None
     meta_institucional: Optional[str] = None
     observatorio: Optional[str] = None
     modulo: Optional[str] = None

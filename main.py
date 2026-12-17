@@ -4,7 +4,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.modules.auth.router import router as auth_router
+from app.modules.calidad.planes_pdf_router import router as planes_pdf_router
 from app.modules.calidad.planes_router import router as planes_router
+from app.modules.calidad.planes_pdf_storage import ensure_upload_dir
 from app.modules.calidad.router import router as calidad_router
 from app.modules.iaas.router import router as iaas_router
 from app.modules.tableau.router import router as tableau_router
@@ -38,9 +40,15 @@ app.include_router(
     prefix=settings.api_prefix
 )
 
+# PDF estático (/planes-mejora/pdf) antes que /planes-mejora/{plan_id} en planes_router
+app.include_router(
+    planes_pdf_router,
+    prefix=settings.api_prefix,
+)
+
 app.include_router(
     planes_router,
-    prefix=settings.api_prefix
+    prefix=settings.api_prefix,
 )
 
 app.include_router(
@@ -77,6 +85,11 @@ app.include_router(
     dashboard_router,
     prefix=settings.api_prefix,
 )
+
+
+@app.on_event("startup")
+def _ensure_local_upload_dirs() -> None:
+    ensure_upload_dir()
 
 
 @app.get("/health")

@@ -13,8 +13,10 @@ import { getAuthToken } from "../utils/authRoles";
 /** Fetch con JSON y token JWT de la pestaña (sessionStorage). */
 export async function apiFetch(url, options = {}) {
   const token = getAuthToken();
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = {
-    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(options.body && !isFormData ? { "Content-Type": "application/json" } : {}),
     ...options.headers,
   };
 

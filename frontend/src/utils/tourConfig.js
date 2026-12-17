@@ -278,13 +278,13 @@ function formularioSteps(canEdit) {
     step(
       '[data-tour="form-indicador-info"]',
       "Información del indicador",
-      "Nombre, meta institucional (operador, valor y %), fórmula y observatorio.",
+      "Nombre, meta institucional (operador, valor, % y × 100/× 1000), fórmula y observatorio.",
       "bottom"
     ),
     step(
       '[data-tour="form-meta"]',
       "Meta institucional",
-      "Defina operador, valor numérico y si la meta es porcentual; esto alimenta el cálculo de cumplimiento.",
+      "Defina operador, valor, % , multiplicador (× 100 / × 1000) y decimales (0 a 4, por defecto 1) del resultado.",
       "right"
     ),
     step(
@@ -529,7 +529,19 @@ function formularioFocusSteps(canEdit) {
     step(
       '[data-tour="form-meta-porcentaje"]',
       "Meta: ¿es porcentaje?",
-      "Active el switch si el indicador se interpreta como porcentaje; desactivado, se calcula como razón o valor directo.",
+      "Active el switch si el indicador se interpreta como porcentaje; desactivado, el resultado se muestra como valor numérico sin %.",
+      "left"
+    ),
+    step(
+      '[data-tour="form-multiplicador"]',
+      "Meta: multiplicador",
+      "Elija × 100 (por defecto) o × 1000 para calcular (numerador ÷ denominador) antes de comparar contra la meta.",
+      "left"
+    ),
+    step(
+      '[data-tour="form-decimales"]',
+      "Meta: decimales",
+      "Elija cuántos decimales mostrar en el resultado (0 a 4; por defecto 1). El cumplimiento de la meta se evalúa con el valor exacto.",
       "left"
     ),
     step(
@@ -576,7 +588,7 @@ function graficosFocusSteps(canEdit) {
     step(
       '[data-tour="graficos-chart-comportamiento"]',
       "Comportamiento del indicador",
-      "Compare el rendimiento mes a mes entre vigencias. La línea punteada amarilla marca el límite de la meta institucional.",
+      "Compare el rendimiento mes a mes entre vigencias o filtre un año puntual con el selector Año (Todos o un año). La línea punteada amarilla marca el límite de la meta institucional.",
       "top"
     ),
     step(

@@ -26,6 +26,16 @@ import {
   recalculateRowsWithIndicator,
 } from "../../utils/formatIndicator";
 import {
+  DEFAULT_DECIMAL_PLACES,
+  DEFAULT_FORMULA_FACTOR,
+  buildPersistedFormula,
+  parseFormulaDecimals,
+  parseFormulaFactor,
+  parseIndicatorFormulaConfig,
+  stripFormulaDisplayText,
+  syncFormulaMultiplier,
+} from "../../utils/indicatorFormula";
+import {
   MODULO_RESOLUCION_256,
   normalizeObservatorioForPayload,
 } from "../../utils/moduleConstants";
@@ -56,12 +66,12 @@ export default function CalidadForm() {
   const readOnly = !canEdit;
   const fileInputRef = useRef(null);
 
+  const INITIAL_FORMULA =
+    "# Neumonías asociadas a VM nuevas en UCI / # días VM en UCI x 1000";
   const [indicador, setIndicador] = useState(
     "P.2.1. Tasa de Incidencia de Neumonía Asociada a Ventilador Mecánico (NAV)"
   );
-  const [formula, setFormula] = useState(
-    "# Neumonías asociadas a VM nuevas en UCI / # días VM en UCI x 1000"
-  );
+  const [formula, setFormula] = useState(INITIAL_FORMULA);
   const [meta, setMeta] = useState("<=1");
   const [observatorio, setObservatorio] = useState("");
   const [year, setYear] = useState(new Date().getFullYear());
@@ -74,6 +84,10 @@ export default function CalidadForm() {
   const [parsedIndicators, setParsedIndicators] = useState([]);
   const [uploadPreview, setUploadPreview] = useState(null);
   const [pendingUpload, setPendingUpload] = useState(null);
+  const [multiplicador, setMultiplicador] = useState(() =>
+    parseFormulaFactor(INITIAL_FORMULA)
+  );
+  const [decimales, setDecimales] = useState(DEFAULT_DECIMAL_PLACES);
 
   useEffect(() => {
     if (!uploadPreview) {
@@ -93,10 +107,24 @@ export default function CalidadForm() {
   }, [uploadPreview]);
 
   useEffect(() => {
+    const persisted = buildPersistedFormula(formula, multiplicador, decimales);
     setRows((current) =>
-      recalculateRowsWithIndicator(current, formula, indicador, meta)
+      recalculateRowsWithIndicator(current, persisted, indicador, meta)
     );
-  }, [formula, indicador, meta]);
+  }, [formula, indicador, meta, multiplicador, decimales]);
+
+  function handleFormulaChange(value) {
+    const clean = stripFormulaDisplayText(value);
+    setFormula(clean);
+    setMultiplicador(parseFormulaFactor(clean));
+    setDecimales(parseFormulaDecimals(value));
+  }
+
+  function handleMultiplicadorChange(nextFactor) {
+    const factor = nextFactor === 1000 ? 1000 : DEFAULT_FORMULA_FACTOR;
+    setMultiplicador(factor);
+    setFormula((current) => syncFormulaMultiplier(current, factor));
+  }
 
   function calculateIndicator(numerador, denominador) {
     return calculateIndicatorValue(
@@ -178,12 +206,16 @@ export default function CalidadForm() {
   );
 
   function formatIndicator(value) {
-    return formatIndicatorDisplay(value, meta, formula, indicador);
+    const persisted = buildPersistedFormula(formula, multiplicador, decimales);
+    return formatIndicatorDisplay(value, meta, persisted, indicador, decimales);
   }
 
   function applyIndicadorToForm(indicadorData) {
     setIndicador(indicadorData.nombre || "");
-    setFormula(indicadorData.formula || "");
+    const cfg = parseIndicatorFormulaConfig(indicadorData.formula || "");
+    setFormula(cfg.displayFormula);
+    setMultiplicador(cfg.multiplicador);
+    setDecimales(cfg.decimales);
     setMeta(indicadorData.meta || "");
     setObservatorio(indicadorData.observatorio || "");
 
@@ -531,9 +563,12 @@ export default function CalidadForm() {
     setMessageType("");
 
     try {
+      const formulaPayload = buildPersistedFormula(formula, multiplicador, decimales);
       const payload = {
         indicador,
-        formula,
+        formula: formulaPayload,
+        multiplicador,
+        decimales,
         meta_institucional: meta,
         observatorio: normalizeObservatorioForPayload(observatorio),
         modulo: moduloCodigo,
@@ -652,8 +687,12 @@ export default function CalidadForm() {
           formula={formula}
           meta={meta}
           observatorio={observatorio}
+          multiplicador={multiplicador}
+          onMultiplicadorChange={handleMultiplicadorChange}
+          decimales={decimales}
+          onDecimalesChange={setDecimales}
           onIndicadorChange={setIndicador}
-          onFormulaChange={setFormula}
+          onFormulaChange={handleFormulaChange}
           onMetaChange={setMeta}
           onObservatorioChange={setObservatorio}
           sectionSubtitle="Formulario de Indicadores"

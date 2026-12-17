@@ -32,6 +32,16 @@ import {
   recalculateRowsWithIndicator,
 } from "../../utils/formatIndicator";
 import {
+  DEFAULT_DECIMAL_PLACES,
+  DEFAULT_FORMULA_FACTOR,
+  buildPersistedFormula,
+  parseFormulaDecimals,
+  parseFormulaFactor,
+  parseIndicatorFormulaConfig,
+  stripFormulaDisplayText,
+  syncFormulaMultiplier,
+} from "../../utils/indicatorFormula";
+import {
   MODULO_EPIDEMIOLOGIA,
   normalizeObservatorioForPayload,
 } from "../../utils/moduleConstants";
@@ -69,6 +79,8 @@ export default function IaasForm() {
   const [parsedIndicators, setParsedIndicators] = useState([]);
   const [uploadPreview, setUploadPreview] = useState(null);
   const [pendingUpload, setPendingUpload] = useState(null);
+  const [multiplicador, setMultiplicador] = useState(DEFAULT_FORMULA_FACTOR);
+  const [decimales, setDecimales] = useState(DEFAULT_DECIMAL_PLACES);
 
   useEffect(() => {
     if (!uploadPreview) {
@@ -88,10 +100,24 @@ export default function IaasForm() {
   }, [uploadPreview]);
 
   useEffect(() => {
+    const persisted = buildPersistedFormula(formula, multiplicador, decimales);
     setRows((current) =>
-      recalculateRowsWithIndicator(current, formula, indicador, meta)
+      recalculateRowsWithIndicator(current, persisted, indicador, meta)
     );
-  }, [formula, indicador, meta]);
+  }, [formula, indicador, meta, multiplicador, decimales]);
+
+  function handleFormulaChange(value) {
+    const clean = stripFormulaDisplayText(value);
+    setFormula(clean);
+    setMultiplicador(parseFormulaFactor(clean));
+    setDecimales(parseFormulaDecimals(value));
+  }
+
+  function handleMultiplicadorChange(nextFactor) {
+    const factor = nextFactor === 1000 ? 1000 : DEFAULT_FORMULA_FACTOR;
+    setMultiplicador(factor);
+    setFormula((current) => syncFormulaMultiplier(current, factor));
+  }
 
   function calculateIndicator(numerador, denominador) {
     return calculateIndicatorValue(
@@ -127,12 +153,16 @@ export default function IaasForm() {
   }
 
   function formatIndicator(value) {
-    return formatIndicatorDisplay(value, meta, formula, indicador);
+    const persisted = buildPersistedFormula(formula, multiplicador, decimales);
+    return formatIndicatorDisplay(value, meta, persisted, indicador, decimales);
   }
 
   function applyIndicadorToForm(indicadorData) {
     setIndicador(indicadorData.nombre || "");
-    setFormula(indicadorData.formula || "");
+    const cfg = parseIndicatorFormulaConfig(indicadorData.formula || "");
+    setFormula(cfg.displayFormula);
+    setMultiplicador(cfg.multiplicador);
+    setDecimales(cfg.decimales);
     setMeta(indicadorData.meta || "");
     setObservatorio(indicadorData.observatorio || "");
 
@@ -481,9 +511,12 @@ export default function IaasForm() {
     setMessageType("");
 
     try {
+      const formulaPayload = buildPersistedFormula(formula, multiplicador, decimales);
       const payload = {
         indicador,
-        formula,
+        formula: formulaPayload,
+        multiplicador,
+        decimales,
         meta_institucional: meta,
         observatorio: normalizeObservatorioForPayload(observatorio),
         modulo: MODULO_EPIDEMIOLOGIA,
@@ -577,8 +610,12 @@ export default function IaasForm() {
           formula={formula}
           meta={meta}
           observatorio={observatorio}
+          multiplicador={multiplicador}
+          onMultiplicadorChange={handleMultiplicadorChange}
+          decimales={decimales}
+          onDecimalesChange={setDecimales}
           onIndicadorChange={setIndicador}
-          onFormulaChange={setFormula}
+          onFormulaChange={handleFormulaChange}
           onMetaChange={setMeta}
           onObservatorioChange={setObservatorio}
           sectionSubtitle="Datos generales de indicadores IAAS (epidemiología)"

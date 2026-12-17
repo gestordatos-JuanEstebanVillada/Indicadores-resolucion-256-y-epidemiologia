@@ -263,7 +263,7 @@ export default function Sidebar() {
             <div className="p-8 text-center">
               <img
                 src={logoLiga50}
-                alt="Logo Liga Contra el Cáncer"
+                alt="Logo Fundación La Liga Ama Salvar Vidas"
                 className="mx-auto w-100 h-auto"
               />
             </div>
@@ -342,7 +342,7 @@ export default function Sidebar() {
             </div>
             <div>
               <p className="text-sm font-medium text-gray-800">Indicadores</p>
-              <p className="text-xs text-gray-400">Sistema de calidad</p>
+              <p className="text-xs text-gray-400">Aplicativo de Indicadores</p>
             </div>
           </div>
         )}

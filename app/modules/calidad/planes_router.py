@@ -1,16 +1,28 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models import IntranetCalidad, IntranetPlanMejora
 from app.modules.calidad.meta_evaluation import evaluar_cumplimiento_meta
+from app.modules.calidad.plan_correos_storage import delete_correos_overflow
+from app.modules.calidad.planes_pdf_storage import (
+    delete_pdf_files,
+    index_public_pdf_meta,
+    lookup_public_meta,
+)
 from app.modules.calidad.planes_schemas import (
+    ESTADOS_PLAN_PERMITIDOS,
     IncumplimientoOut,
+    PlanEliminarOut,
     PlanEstadoMasivoResponse,
     PlanEstadoMasivoUpdate,
+    PlanEnviarCorreoRequest,
     PlanMejoraCreate,
     PlanMejoraListadoOut,
+    PlanMejoraOperacionOut,
     PlanMejoraOut,
+    PlanMejoraUpdate,
+    PlanPdfPublicMeta,
 )
 from app.modules.calidad.router import MONTH_NAMES, _normalize_modulo, _normalize_requiere_plan
 from app.modules.auditoria.dependencies import get_audit_actor
@@ -19,6 +31,13 @@ from app.modules.auth.admin_dependencies import get_current_token_payload
 from app.modules.auth.module_access import (
     filtro_modulos_planes,
     resolver_filtro_modulo,
+)
+from app.modules.auth.permissions import assert_escritura_modulo_codigo
+from app.modules.calidad.plan_email_helpers import (
+    collect_correos_from_payload,
+    correos_for_plan_row,
+    oracle_value_for_correos,
+    try_send_plan_email,
 )
 from app.shared.database.session import get_db
 
@@ -60,6 +79,31 @@ def _month_indicator_value(quality: IntranetCalidad, month: int) -> float | None
     if value is None:
         return None
     return float(value)
+
+
+def _aparece_como_incidencia(
+    db: Session,
+    quality: IntranetCalidad,
+    record_year: int,
+    month: int,
+) -> bool:
+    """True si el mes figuraría en Incidencias por gestionar (sin plan)."""
+    if _plan_exists(db, quality.id, record_year, month):
+        return False
+    if not _month_has_data(quality, month):
+        return False
+    valor = _month_indicator_value(quality, month)
+    if valor is None:
+        return False
+    if evaluar_cumplimiento_meta(valor, quality.meta_institucional):
+        return False
+    month_name = MONTH_NAMES.get(month)
+    if not month_name:
+        return False
+    requiere_plan = _normalize_requiere_plan(
+        getattr(quality, f"requiere_plan_{month_name}", None)
+    )
+    return requiere_plan == "SI"
 
 
 def _plan_exists(db: Session, calidad_id: int, year: int, mes: int) -> bool:
@@ -110,6 +154,7 @@ def listar_incumplimientos(
 
     records = db.scalars(stmt).all()
     alerts: list[IncumplimientoOut] = []
+    pdf_index = index_public_pdf_meta()
 
     for quality in records:
         record_year = quality.year or year or 0
@@ -142,6 +187,16 @@ def listar_incumplimientos(
                 continue
 
             mes_nombre = MONTH_LABELS[month]
+            pdf_raw = lookup_public_meta(
+                pdf_index,
+                modulo_value,
+                quality.id,
+                record_year,
+                month,
+            )
+            pdf_meta = (
+                PlanPdfPublicMeta(**pdf_raw) if pdf_raw else None
+            )
             alerts.append(
                 IncumplimientoOut(
                     calidad_id=quality.id,
@@ -152,6 +207,7 @@ def listar_incumplimientos(
                     indicador=indicador_name,
                     meta_institucional=meta,
                     valor_obtenido=valor,
+                    formula=quality.formula,
                     mensaje=_format_incumplimiento_message(
                         modulo_value,
                         indicador_name,
@@ -160,17 +216,23 @@ def listar_incumplimientos(
                         meta,
                         valor,
                     ),
+                    pdf=pdf_meta,
                 )
             )
 
     return alerts
 
 
-@router.post("/planes-mejora", response_model=PlanMejoraOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/planes-mejora",
+    response_model=PlanMejoraOperacionOut,
+    status_code=status.HTTP_201_CREATED,
+)
 def crear_plan_mejora(
     payload: PlanMejoraCreate,
     db: Session = Depends(get_db),
     actor: str = Depends(get_audit_actor),
+    token_payload: dict = Depends(get_current_token_payload),
 ):
     quality = db.get(IntranetCalidad, payload.calidad_id)
     if quality is None:
@@ -179,22 +241,44 @@ def crear_plan_mejora(
             detail="Indicador (calidad_id) no encontrado",
         )
 
+    modulo_norm = _normalize_modulo(payload.modulo) or _normalize_modulo(
+        quality.modulo
+    )
+    if not modulo_norm:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Módulo requerido",
+        )
+    assert_escritura_modulo_codigo(token_payload, modulo_norm)
+
+    correos = collect_correos_from_payload(
+        payload.correos, payload.responsable_correo
+    )
+
     if _plan_exists(db, payload.calidad_id, payload.year, payload.mes):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Ya existe un plan de mejora para este indicador, año y mes",
         )
 
+    columna_correos = oracle_value_for_correos(
+        modulo_norm,
+        payload.calidad_id,
+        payload.year,
+        payload.mes,
+        correos,
+    )
+
     plan = IntranetPlanMejora(
         calidad_id=payload.calidad_id,
-        modulo=_normalize_modulo(payload.modulo) or (quality.modulo or ""),
+        modulo=modulo_norm,
         year=payload.year,
         mes=payload.mes,
         valor_obtenido=payload.valor_obtenido,
         meta_institucional=payload.meta_institucional or quality.meta_institucional,
         observaciones=payload.observaciones,
         responsable_nombre=payload.responsable_nombre,
-        responsable_correo=str(payload.responsable_correo),
+        responsable_correo=columna_correos,
         fecha_cumplimiento=payload.fecha_cumplimiento,
         estado="PENDIENTE",
     )
@@ -214,7 +298,264 @@ def crear_plan_mejora(
     )
     db.commit()
     db.refresh(plan)
-    return plan
+
+    email_result = try_send_plan_email(
+        db,
+        plan=plan,
+        quality=quality,
+        destinatarios=correos,
+        actor=actor,
+        indicador_nombre=quality.indicador,
+    )
+
+    return PlanMejoraOperacionOut(
+        plan_guardado=True,
+        plan=PlanMejoraOut.model_validate(plan),
+        correos=correos,
+        correo_enviado=email_result.correo_enviado,
+        destinatarios=email_result.destinatarios,
+        adjunto_pdf=email_result.adjunto_pdf,
+        correo_error=email_result.correo_error,
+    )
+
+
+@router.put("/planes-mejora/{plan_id}", response_model=PlanMejoraOperacionOut)
+def actualizar_plan_mejora(
+    plan_id: int,
+    payload: PlanMejoraUpdate,
+    db: Session = Depends(get_db),
+    actor: str = Depends(get_audit_actor),
+    token_payload: dict = Depends(get_current_token_payload),
+):
+    plan = db.get(IntranetPlanMejora, plan_id)
+    if plan is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Plan de mejora no encontrado",
+        )
+    modulo_norm = _normalize_modulo(plan.modulo)
+    if not modulo_norm:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Plan sin módulo válido",
+        )
+    assert_escritura_modulo_codigo(token_payload, modulo_norm)
+
+    quality = db.get(IntranetCalidad, plan.calidad_id)
+    if quality is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Indicador asociado no encontrado",
+        )
+
+    correos_anteriores = correos_for_plan_row(plan)
+    correos = collect_correos_from_payload(
+        payload.correos, payload.responsable_correo
+    )
+    columna_correos = oracle_value_for_correos(
+        modulo_norm,
+        plan.calidad_id,
+        plan.year,
+        plan.mes,
+        correos,
+    )
+
+    cambios: list[str] = []
+    if str(plan.observaciones or "") != payload.observaciones:
+        cambios.append("observaciones")
+    if plan.responsable_nombre != payload.responsable_nombre:
+        cambios.append("responsable_nombre")
+    if plan.fecha_cumplimiento != payload.fecha_cumplimiento:
+        cambios.append("fecha_cumplimiento")
+    if correos != correos_anteriores:
+        cambios.append("correos")
+
+    plan.observaciones = payload.observaciones
+    plan.responsable_nombre = payload.responsable_nombre
+    plan.fecha_cumplimiento = payload.fecha_cumplimiento
+    plan.responsable_correo = columna_correos
+
+    if payload.estado is not None:
+        nuevo = payload.estado.upper()
+        if nuevo not in ESTADOS_PLAN_PERMITIDOS:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Estado de plan no válido",
+            )
+        if (plan.estado or "").upper() != nuevo:
+            cambios.append(f"estado→{nuevo}")
+        plan.estado = nuevo
+
+    try:
+        registrar_auditoria(
+            db,
+            actor=actor,
+            accion="PUT",
+            modulo=codigo_modulo_auditoria(modulo_norm, fallback="PLANES_MEJORA"),
+            detalle=(
+                f"Actualizó plan id={plan.id} indicador={plan.calidad_id} "
+                f"{plan.year}-{plan.mes:02d}. Campos: "
+                f"{', '.join(cambios) if cambios else 'sin cambios detectados'}. "
+                f"Correo: {'sí' if payload.enviar_correo else 'no'}"
+            ),
+        )
+        db.commit()
+        db.refresh(plan)
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo actualizar el plan",
+        ) from exc
+
+    email_result = None
+    if payload.enviar_correo:
+        email_result = try_send_plan_email(
+            db,
+            plan=plan,
+            quality=quality,
+            destinatarios=correos,
+            actor=actor,
+            indicador_nombre=quality.indicador,
+        )
+
+    pdf_index = index_public_pdf_meta()
+    fila = _plan_to_listado(
+        plan, quality.indicador, pdf_index, formula=quality.formula
+    )
+
+    return PlanMejoraOperacionOut(
+        plan_actualizado=True,
+        plan=PlanMejoraOut.model_validate(plan),
+        fila=fila,
+        correos=correos,
+        correo_enviado=email_result.correo_enviado if email_result else False,
+        destinatarios=email_result.destinatarios if email_result else correos,
+        adjunto_pdf=email_result.adjunto_pdf if email_result else None,
+        correo_error=email_result.correo_error if email_result else None,
+    )
+
+
+@router.delete("/planes-mejora/{plan_id}", response_model=PlanEliminarOut)
+def eliminar_plan_mejora(
+    plan_id: int,
+    eliminar_pdf: bool = Query(False),
+    db: Session = Depends(get_db),
+    actor: str = Depends(get_audit_actor),
+    token_payload: dict = Depends(get_current_token_payload),
+):
+    plan = db.get(IntranetPlanMejora, plan_id)
+    if plan is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Plan de mejora no encontrado",
+        )
+    modulo_norm = _normalize_modulo(plan.modulo)
+    if not modulo_norm:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Plan sin módulo válido",
+        )
+    assert_escritura_modulo_codigo(token_payload, modulo_norm)
+
+    quality = db.get(IntranetCalidad, plan.calidad_id)
+    calidad_id = plan.calidad_id
+    year = plan.year
+    mes = plan.mes
+    audit_line = (
+        f"Eliminó plan id={plan_id} indicador={calidad_id} "
+        f"{modulo_norm} {year}-{mes:02d}"
+    )
+
+    db.execute(delete(IntranetPlanMejora).where(IntranetPlanMejora.id == plan_id))
+    try:
+        registrar_auditoria(
+            db,
+            actor=actor,
+            accion="DELETE",
+            modulo=codigo_modulo_auditoria(modulo_norm, fallback="PLANES_MEJORA"),
+            detalle=audit_line + (". PDF: conservado" if not eliminar_pdf else ". PDF: eliminado"),
+        )
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo eliminar el plan",
+        ) from exc
+
+    delete_correos_overflow(modulo_norm, calidad_id, year, mes)
+    pdf_eliminado = False
+    if eliminar_pdf:
+        pdf_eliminado = delete_pdf_files(modulo_norm, calidad_id, year, mes)
+
+    vuelve = False
+    if quality is not None:
+        vuelve = _aparece_como_incidencia(db, quality, year, mes)
+
+    return PlanEliminarOut(
+        eliminado=True,
+        vuelve_a_incidencias=vuelve,
+        pdf_eliminado=pdf_eliminado,
+    )
+
+
+@router.post(
+    "/planes-mejora/enviar-correo",
+    response_model=PlanMejoraOperacionOut,
+)
+def reenviar_correo_plan_mejora(
+    payload: PlanEnviarCorreoRequest,
+    db: Session = Depends(get_db),
+    actor: str = Depends(get_audit_actor),
+    token_payload: dict = Depends(get_current_token_payload),
+):
+    plan = db.get(IntranetPlanMejora, payload.plan_id)
+    if plan is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Plan de mejora no encontrado",
+        )
+    modulo_norm = _normalize_modulo(plan.modulo)
+    if not modulo_norm:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Plan sin módulo válido",
+        )
+    assert_escritura_modulo_codigo(token_payload, modulo_norm)
+
+    quality = db.get(IntranetCalidad, plan.calidad_id)
+    if quality is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Indicador asociado no encontrado",
+        )
+
+    destinatarios = correos_for_plan_row(plan)
+    if not destinatarios:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El plan no tiene destinatarios @laliga.org.co registrados.",
+        )
+
+    email_result = try_send_plan_email(
+        db,
+        plan=plan,
+        quality=quality,
+        destinatarios=destinatarios,
+        actor=actor,
+        indicador_nombre=quality.indicador,
+    )
+
+    return PlanMejoraOperacionOut(
+        plan_guardado=True,
+        plan=PlanMejoraOut.model_validate(plan),
+        correos=destinatarios,
+        correo_enviado=email_result.correo_enviado,
+        destinatarios=email_result.destinatarios,
+        adjunto_pdf=email_result.adjunto_pdf,
+        correo_error=email_result.correo_error,
+    )
 
 
 def _build_planes_query(
@@ -225,7 +566,11 @@ def _build_planes_query(
     year: int | None = None,
 ):
     stmt = (
-        select(IntranetPlanMejora, IntranetCalidad.indicador)
+        select(
+            IntranetPlanMejora,
+            IntranetCalidad.indicador,
+            IntranetCalidad.formula,
+        )
         .join(IntranetCalidad, IntranetCalidad.id == IntranetPlanMejora.calidad_id)
         .order_by(
             IntranetPlanMejora.year.desc(),
@@ -248,7 +593,24 @@ def _build_planes_query(
     return stmt
 
 
-def _plan_to_listado(plan: IntranetPlanMejora, indicador: str | None) -> PlanMejoraListadoOut:
+def _plan_to_listado(
+    plan: IntranetPlanMejora,
+    indicador: str | None,
+    pdf_index: dict | None = None,
+    formula: str | None = None,
+) -> PlanMejoraListadoOut:
+    modulo_val = plan.modulo or ""
+    pdf_raw = None
+    if pdf_index is not None:
+        pdf_raw = lookup_public_meta(
+            pdf_index,
+            modulo_val,
+            plan.calidad_id,
+            plan.year,
+            plan.mes,
+        )
+    pdf_meta = PlanPdfPublicMeta(**pdf_raw) if pdf_raw else None
+    correos = correos_for_plan_row(plan)
     return PlanMejoraListadoOut(
         id=plan.id,
         calidad_id=plan.calidad_id,
@@ -262,10 +624,13 @@ def _plan_to_listado(plan: IntranetPlanMejora, indicador: str | None) -> PlanMej
         observaciones=str(plan.observaciones or ""),
         responsable_nombre=plan.responsable_nombre,
         responsable_correo=plan.responsable_correo,
+        correos=correos,
         fecha_cumplimiento=plan.fecha_cumplimiento,
         estado=(plan.estado or "PENDIENTE").upper(),
         created_at=plan.created_at,
         updated_at=plan.updated_at,
+        pdf=pdf_meta,
+        formula=formula,
     )
 
 
@@ -289,7 +654,11 @@ def listar_todos_planes_mejora(
     else:
         query_kw["modulos_in"] = modulos_scope
     rows = db.execute(_build_planes_query(**query_kw)).all()
-    return [_plan_to_listado(plan, indicador) for plan, indicador in rows]
+    pdf_index = index_public_pdf_meta()
+    return [
+        _plan_to_listado(plan, indicador, pdf_index, formula=formula)
+        for plan, indicador, formula in rows
+    ]
 
 
 @router.patch("/planes-mejora/estado-masivo", response_model=PlanEstadoMasivoResponse)

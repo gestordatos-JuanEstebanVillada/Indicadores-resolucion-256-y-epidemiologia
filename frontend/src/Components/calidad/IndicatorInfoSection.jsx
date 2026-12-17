@@ -7,6 +7,10 @@ export default function IndicatorInfoSection({
   formula,
   meta,
   observatorio,
+  multiplicador = 100,
+  onMultiplicadorChange,
+  decimales = 1,
+  onDecimalesChange,
   onIndicadorChange,
   onFormulaChange,
   onMetaChange,
@@ -58,6 +62,10 @@ export default function IndicatorInfoSection({
           <MetaInstitucionalFields
             value={meta}
             onChange={onMetaChange}
+            multiplicador={multiplicador}
+            onMultiplicadorChange={onMultiplicadorChange}
+            decimales={decimales}
+            onDecimalesChange={onDecimalesChange}
             label="Meta institucional"
           />
         </div>

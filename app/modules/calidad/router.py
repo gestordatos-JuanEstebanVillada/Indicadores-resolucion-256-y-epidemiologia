@@ -23,6 +23,7 @@ from app.modules.auth.permissions import (
 from app.modules.calidad.constants import MODULO_RESOLUCION_256
 from app.modules.calidad.indicator_math import (
     calculate_indicator_value,
+    formula_from_payload,
     resolve_multiplier,
 )
 
@@ -515,7 +516,14 @@ def upsert_calidad_from_excel_payload(
 
     modulo = _normalize_modulo(payload.modulo) or default_modulo
 
-    formula = payload.formula or ""
+    formula = (
+        formula_from_payload(
+            payload.formula,
+            payload.multiplicador,
+            payload.decimales,
+        )
+        or ""
+    )
 
     indicador_name = payload.indicador or ""
 
@@ -957,7 +965,10 @@ def editar_indicador(
     _user: dict = Depends(require_escritura_resolucion_256),
 ):
 
-    update_data = payload.model_dump(exclude_unset=True, exclude={"rows"})
+    update_data = payload.model_dump(
+        exclude_unset=True,
+        exclude={"rows", "multiplicador", "decimales"},
+    )
 
     if "observatorio" in update_data:
 
@@ -969,6 +980,24 @@ def editar_indicador(
 
 
     version = db.get(IntranetCalidadVersion, version_id)
+
+    if (
+        payload.formula is not None
+        or payload.multiplicador is not None
+        or payload.decimales is not None
+    ):
+        base_formula = payload.formula
+        if base_formula is None:
+            if version is not None:
+                base_formula = version.formula
+            else:
+                legacy_quality = db.get(IntranetCalidad, abs(version_id))
+                base_formula = legacy_quality.formula if legacy_quality else ""
+        update_data["formula"] = formula_from_payload(
+            base_formula,
+            payload.multiplicador,
+            payload.decimales,
+        )
 
     if version is None:
 
@@ -1155,7 +1184,13 @@ def crear_version(
 
 
 
-    version_data = payload.model_dump(exclude={"mes_inicio", "rows"})
+    version_data = payload.model_dump(exclude={"mes_inicio", "rows", "multiplicador"})
+
+    version_data["formula"] = formula_from_payload(
+        payload.formula or calidad.formula,
+        payload.multiplicador,
+        payload.decimales,
+    )
 
     version_data["observatorio"] = _observatorio_from_payload(version_data.get("observatorio"))
 
@@ -1189,7 +1224,7 @@ def crear_version(
         calidad,
         payload.rows,
         payload.mes_inicio,
-        formula=payload.formula,
+        formula=version_data["formula"],
         indicador_name=payload.indicador,
     )
 

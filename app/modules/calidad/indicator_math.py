@@ -1,59 +1,129 @@
-"""Cálculo del indicador (paridad con frontend formatIndicator.js + meta institucional)."""
+"""Cálculo del indicador (paridad con frontend indicatorFormula.js)."""
 from __future__ import annotations
 
 import re
+
+DEFAULT_FORMULA_FACTOR = 100
+DEFAULT_DECIMAL_PLACES = 1
+
+_MULT_1000_RE = re.compile(
+    r"([x×*]|\bpor\b)\s*1000(?:\.0+)?(?!\d)", re.IGNORECASE
+)
+_MULT_100_RE = re.compile(
+    r"([x×*]|\bpor\b)\s*100(?:\.0+)?(?!\d)", re.IGNORECASE
+)
+_DECIMAL_MARKER_RE = re.compile(r"\s*\[\[decimales:([0-4])\]\]\s*$", re.IGNORECASE)
 
 
 def meta_es_porcentaje(meta_institucional: str | None) -> bool:
     return bool(meta_institucional) and str(meta_institucional).strip().endswith("%")
 
 
-def formula_exige_multiplicador_cien(formula: str | None) -> bool:
-    if not formula:
-        return False
-    text = (
+def clamp_decimal_places(value: int | None) -> int:
+    if value is None:
+        return DEFAULT_DECIMAL_PLACES
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return DEFAULT_DECIMAL_PLACES
+    return max(0, min(4, n))
+
+
+def strip_formula_display_text(formula: str | None) -> str:
+    return _DECIMAL_MARKER_RE.sub("", str(formula or "")).rstrip()
+
+
+def parse_formula_decimals(formula: str | None) -> int:
+    match = _DECIMAL_MARKER_RE.search(str(formula or ""))
+    if not match:
+        return DEFAULT_DECIMAL_PLACES
+    return clamp_decimal_places(int(match.group(1)))
+
+
+def sync_formula_decimals(formula: str | None, decimales: int | None) -> str:
+    base = strip_formula_display_text(formula).rstrip()
+    d = clamp_decimal_places(decimales)
+    if d == DEFAULT_DECIMAL_PLACES:
+        return base
+    return f"{base} [[decimales:{d}]]"
+
+
+def _compact_formula(formula: str) -> str:
+    return (
         str(formula)
         .lower()
         .replace("×", "x")
         .replace(" ", "")
     )
-    return bool(re.search(r"(x|\*)100", text)) or "%" in text
 
 
-def get_multiplier(formula: str | None, indicador_name: str = "") -> float:
-    """Multiplicador legado cuando no hay meta institucional definida."""
-    formula = formula or ""
-    indicador_name = indicador_name or ""
-    name_lower = indicador_name.lower()
+def parse_formula_factor(formula: str | None) -> int:
+    text = strip_formula_display_text(formula)
+    if not text.strip():
+        return DEFAULT_FORMULA_FACTOR
+
+    if _MULT_1000_RE.search(text):
+        return 1000
+
+    compact = _compact_formula(text)
     if (
-        "p.3.14" in name_lower
-        or "p.3.15" in name_lower
-        or "adherencia higiene de manos" in name_lower
+        re.search(r"x1000(?:\.0+)?|\*1000(?:\.0+)?|1000paciente", compact)
     ):
-        return 100.0
+        return 1000
 
-    if not formula:
-        return 1.0
+    if _MULT_100_RE.search(text):
+        return DEFAULT_FORMULA_FACTOR
 
-    text = (
-        str(formula)
-        .lower()
-        .replace("×", "x")
-        .replace(" ", "")
+    if re.search(r"x100(?:\.0+)?|\*100(?:\.0+)?", compact) or "%" in compact:
+        return DEFAULT_FORMULA_FACTOR
+
+    return DEFAULT_FORMULA_FACTOR
+
+
+def sync_formula_multiplier(formula: str | None, factor: int) -> str:
+    target = 1000 if factor == 1000 else DEFAULT_FORMULA_FACTOR
+    target_label = str(target)
+    text = strip_formula_display_text(formula).strip()
+
+    if _MULT_1000_RE.search(text):
+        return _MULT_1000_RE.sub(
+            lambda m: re.sub(
+                r"1000(?:\.0+)?", target_label, m.group(0), flags=re.IGNORECASE
+            ),
+            text,
+            count=1,
+        )
+
+    if _MULT_100_RE.search(text):
+        return _MULT_100_RE.sub(
+            lambda m: re.sub(
+                r"100(?:\.0+)?", target_label, m.group(0), flags=re.IGNORECASE
+            ),
+            text,
+            count=1,
+        )
+
+    if not text:
+        return f"x {target_label}"
+
+    return f"{text} x {target_label}"
+
+
+def formula_from_payload(
+    formula: str | None,
+    multiplicador: int | None = None,
+    decimales: int | None = None,
+) -> str:
+    original = formula or ""
+    f = strip_formula_display_text(original)
+    if multiplicador in (100, 1000):
+        f = sync_formula_multiplier(f, multiplicador)
+    places = (
+        clamp_decimal_places(decimales)
+        if decimales is not None
+        else parse_formula_decimals(original)
     )
-
-    if "x100000" in text or "*100000" in text:
-        return 100_000.0
-    if "x10000" in text or "*10000" in text:
-        return 10_000.0
-    if "x1000" in text or "*1000" in text or "1000paciente" in text:
-        return 1_000.0
-    if "x100" in text or "*100" in text or "%" in text:
-        return 100.0
-    if "x10" in text or "*10" in text:
-        return 10.0
-
-    return 1.0
+    return sync_formula_decimals(f, places).strip()
 
 
 def resolve_multiplier(
@@ -61,19 +131,38 @@ def resolve_multiplier(
     indicador_name: str = "",
     meta_institucional: str | None = None,
 ) -> float:
-    """
-    Factor N/D para agregados (trimestre/semestre).
-    Meta con % o fórmula con x100 → 100.0; caso contrario 1.0 (o legado vía get_multiplier).
-    """
-    meta = (meta_institucional or "").strip()
-    if meta:
-        if meta_es_porcentaje(meta):
-            return 100.0
-        if formula_exige_multiplicador_cien(formula):
-            return 100.0
-        return 1.0
-    legacy = get_multiplier(formula, indicador_name)
-    return legacy if legacy and legacy > 0 else 1.0
+    _ = indicador_name
+    _ = meta_institucional
+    return float(parse_formula_factor(formula))
+
+
+def get_multiplier(formula: str | None, indicador_name: str = "") -> float:
+    _ = indicador_name
+    return float(parse_formula_factor(formula))
+
+
+def formula_exige_multiplicador_cien(formula: str | None) -> bool:
+    return parse_formula_factor(formula) == DEFAULT_FORMULA_FACTOR
+
+
+def format_indicator_display_value(
+    value: float | int | None,
+    formula: str | None,
+    meta_institucional: str | None,
+) -> str:
+    if value is None:
+        return "—"
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        return "—"
+    if abs(n) == 0.0:
+        n = 0.0
+    dec = parse_formula_decimals(formula or "")
+    formatted = f"{n:.{dec}f}"
+    if meta_es_porcentaje(meta_institucional):
+        formatted += "%"
+    return formatted
 
 
 def calculate_indicator_value(
@@ -83,19 +172,23 @@ def calculate_indicator_value(
     indicador_name: str = "",
     meta_institucional: str | None = None,
 ) -> float | None:
-    n = float(numerador or 0)
+    _ = indicador_name
+    _ = meta_institucional
+
+    if denominador is None or denominador == "":
+        return None
+
     d = float(denominador or 0)
     if d == 0:
         return None
 
+    n = float(numerador or 0)
     ratio = n / d
-    meta = (meta_institucional or "").strip()
+    if ratio != ratio:
+        return None
 
-    if meta:
-        if meta_es_porcentaje(meta):
-            return ratio * 100.0
-        if formula_exige_multiplicador_cien(formula):
-            return ratio * 100.0
-        return ratio
-
-    return ratio * get_multiplier(formula, indicador_name)
+    factor = parse_formula_factor(formula)
+    exact = ratio * factor
+    if abs(exact) == 0.0:
+        return 0.0
+    return exact

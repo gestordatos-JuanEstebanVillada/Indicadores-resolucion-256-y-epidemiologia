@@ -1,17 +1,29 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { CheckCircle2, ClipboardList, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  ClipboardList,
+  Loader2,
+  Mail,
+  Pencil,
+  Trash2,
+  XCircle,
+} from "lucide-react";
+import toast from "react-hot-toast";
 
 
 
 import PlanMejoraModal from "../Components/Notifications/PlanMejoraModal";
+import PlanEliminarModal from "../Components/PlanEliminarModal";
+import PlanPdfActions from "../Components/PlanPdfActions";
 
 import { API_URL, apiFetch } from "../config/api";
 
 import { fetchAllIncumplimientos, incumplimientoKey } from "../utils/fetchIncumplimientos";
 
 import { INCUMPLIMIENTOS_REFRESH_EVENT } from "../utils/incumplimientosEvents";
+import { formatIndicatorDisplay } from "../utils/formatIndicator";
 
 import {
 
@@ -22,9 +34,15 @@ import {
 } from "../utils/moduleConstants";
 
 import {
+  canMutateModulo,
   esAdminGlobal,
   getUserModulos,
 } from "../utils/authRoles";
+import {
+  deletePlanMejora,
+  planPdfRowKey,
+  resendPlanEmail,
+} from "../utils/planesMejoraPdf";
 
 
 
@@ -95,19 +113,13 @@ function formatDate(value) {
 
 
 function formatMetaVsObtenido(alert) {
-
   const meta = alert.meta_institucional?.trim() || "—";
-
-  const valor =
-
-    alert.valor_obtenido != null && !Number.isNaN(Number(alert.valor_obtenido))
-
-      ? Number(alert.valor_obtenido).toFixed(2)
-
-      : "—";
-
+  const valor = formatIndicatorDisplay(
+    alert.valor_obtenido,
+    alert.meta_institucional,
+    alert.formula || ""
+  );
   return `${meta} | Resultado: ${valor}`;
-
 }
 
 function chartsPathForModulo(modulo) {
@@ -156,6 +168,9 @@ export default function PlanesMejora() {
   const [filtroModulo, setFiltroModulo] = useState("Todos");
   const [filtroYear, setFiltroYear] = useState("Todos");
   const [filtroMes, setFiltroMes] = useState("Todos");
+  const [resendingPlanId, setResendingPlanId] = useState(null);
+  const [planEnEdicion, setPlanEnEdicion] = useState(null);
+  const [planAEliminar, setPlanAEliminar] = useState(null);
 
   const loadIncidencias = useCallback(async ({ silent = false } = {}) => {
 
@@ -435,18 +450,47 @@ export default function PlanesMejora() {
 
 
 
-  function handlePlanSavedFromTab(alert) {
-
-    setIncidencias((current) =>
-
-      current.filter((item) => incumplimientoKey(item) !== incumplimientoKey(alert))
-
-    );
-
-    setSelectedAlert(null);
-
+  function handlePlanModalSaved(result) {
+    if (result?.mode === "create" && result.alert) {
+      setIncidencias((current) =>
+        current.filter(
+          (item) => incumplimientoKey(item) !== incumplimientoKey(result.alert)
+        )
+      );
+      setSelectedAlert(null);
+    }
+    if (result?.mode === "edit" && result.plan) {
+      const fila = result.data?.fila || result.plan;
+      setPlans((current) =>
+        current.map((row) => (row.id === fila.id ? { ...row, ...fila } : row))
+      );
+      setPlanEnEdicion(null);
+    }
     refreshAll({ silent: true });
+  }
 
+  async function handleConfirmEliminarPlan({ eliminarPdf }) {
+    if (!planAEliminar) {
+      return;
+    }
+    const removedId = planAEliminar.id;
+    try {
+      const data = await deletePlanMejora(removedId, { eliminarPdf });
+      setPlanAEliminar(null);
+      setPlans((current) =>
+        current.filter((row) => row.id !== removedId)
+      );
+      await refreshAll({ silent: true });
+      if (data.vuelve_a_incidencias) {
+        toast.success(
+          "Plan eliminado. La incidencia volvió a Incidencias por gestionar."
+        );
+      } else {
+        toast.success("Plan eliminado.");
+      }
+    } catch (err) {
+      toast.error(err.message || "No se pudo eliminar el plan.");
+    }
   }
 
 
@@ -507,6 +551,47 @@ export default function PlanesMejora() {
       setFiltroMes("Todos");
     }
   }, [mesesDisponibles, filtroMes]);
+
+  async function handleResendPlanEmail(plan) {
+    if (!canMutateModulo(plan.modulo)) {
+      return;
+    }
+    setResendingPlanId(plan.id);
+    try {
+      const data = await resendPlanEmail(plan.id);
+      const n = data.destinatarios?.length || 0;
+      if (data.correo_enviado) {
+        toast.success(
+          `Correo reenviado a ${n} destinatario${n === 1 ? "" : "s"}${
+            data.adjunto_pdf ? " con PDF adjunto." : "."
+          }`
+        );
+      } else {
+        toast.error(
+          data.correo_error
+            || "No se pudo enviar el correo. Revise la configuración Gmail del servidor.",
+          { duration: 6000 }
+        );
+      }
+    } catch (err) {
+      toast.error(err.message || "Error al reenviar correo.");
+    } finally {
+      setResendingPlanId(null);
+    }
+  }
+
+  function handlePdfChange(key, meta) {
+    setIncidencias((current) =>
+      current.map((item) =>
+        planPdfRowKey(item) === key ? { ...item, pdf: meta } : item
+      )
+    );
+    setPlans((current) =>
+      current.map((item) =>
+        planPdfRowKey(item) === key ? { ...item, pdf: meta } : item
+      )
+    );
+  }
 
   function handleIrAGrafico(incidencia) {
     navigate(chartsPathForModulo(incidencia.modulo), {
@@ -751,7 +836,7 @@ export default function PlanesMejora() {
 
                 <tbody>
 
-                  {incidenciasFiltradas.map((alert) => (
+                  {incidenciasFiltradas.map((alert, alertIndex) => (
 
                     <tr
 
@@ -788,19 +873,30 @@ export default function PlanesMejora() {
 
                       <td className="px-4 py-3 text-right">
 
-                        <button
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <PlanPdfActions
+                            row={alert}
+                            pdf={alert.pdf}
+                            canEdit={canMutateModulo(alert.modulo)}
+                            onPdfChange={handlePdfChange}
+                            dataTour={
+                              alertIndex === 0 ? "plan-btn-pdf" : undefined
+                            }
+                          />
+                          <button
 
-                          type="button"
+                            type="button"
 
-                          onClick={() => setSelectedAlert(alert)}
+                            onClick={() => setSelectedAlert(alert)}
 
-                          className="inline-flex bg-pink-600 hover:bg-pink-700 text-white text-xs font-medium px-3 py-1.5 rounded-md transition shadow-sm whitespace-nowrap"
+                            className="inline-flex whitespace-nowrap rounded-md bg-pink-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-pink-700"
 
-                        >
+                          >
 
-                          Aplicar plan
+                            Aplicar plan
 
-                        </button>
+                          </button>
+                        </div>
 
                       </td>
 
@@ -1029,13 +1125,15 @@ export default function PlanesMejora() {
 
                       <th className="px-4 py-3">Estado</th>
 
+                      <th className="px-4 py-3 text-right min-w-[12rem]">Acción</th>
+
                     </tr>
 
                   </thead>
 
                   <tbody>
 
-                    {plans.map((plan) => (
+                    {plans.map((plan, planIndex) => (
 
                       <tr key={plan.id} className="border-b border-gray-100 hover:bg-gray-50/70">
 
@@ -1073,7 +1171,11 @@ export default function PlanesMejora() {
 
                           <div>{plan.responsable_nombre}</div>
 
-                          <div className="text-xs text-gray-500">{plan.responsable_correo}</div>
+                          <div className="text-xs text-gray-500">
+                            {(plan.correos?.length
+                              ? plan.correos.join(", ")
+                              : plan.responsable_correo) || "—"}
+                          </div>
 
                         </td>
 
@@ -1091,6 +1193,63 @@ export default function PlanesMejora() {
 
                           </span>
 
+                        </td>
+
+                        <td className="px-4 py-3 text-right min-w-[12rem]">
+                          <div className="flex flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap">
+                            <PlanPdfActions
+                              row={plan}
+                              pdf={plan.pdf}
+                              canEdit={canMutateModulo(plan.modulo)}
+                              onPdfChange={handlePdfChange}
+                              dataTour={
+                                planIndex === 0 ? "plan-btn-pdf" : undefined
+                              }
+                            />
+                            {canMutateModulo(plan.modulo) ? (
+                              <>
+                                <button
+                                  type="button"
+                                  title="Reenviar correo del plan"
+                                  disabled={resendingPlanId === plan.id}
+                                  onClick={() => handleResendPlanEmail(plan)}
+                                  className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white p-1.5 text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-60"
+                                >
+                                  {resendingPlanId === plan.id ? (
+                                    <Loader2 size={14} className="animate-spin" />
+                                  ) : (
+                                    <Mail size={14} className="text-pink-700" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Editar plan"
+                                  data-tour={
+                                    planIndex === 0
+                                      ? "plan-btn-editar"
+                                      : undefined
+                                  }
+                                  onClick={() => setPlanEnEdicion(plan)}
+                                  className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white p-1.5 text-gray-700 shadow-sm hover:bg-gray-50"
+                                >
+                                  <Pencil size={14} className="text-pink-700" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Eliminar plan"
+                                  data-tour={
+                                    planIndex === 0
+                                      ? "plan-btn-eliminar"
+                                      : undefined
+                                  }
+                                  onClick={() => setPlanAEliminar(plan)}
+                                  className="inline-flex items-center justify-center rounded-md border border-red-200 bg-white p-1.5 text-red-600 shadow-sm hover:bg-red-50"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
                         </td>
 
                       </tr>
@@ -1114,13 +1273,23 @@ export default function PlanesMejora() {
 
 
       <PlanMejoraModal
-
+        mode="create"
         alert={selectedAlert}
-
         onClose={() => setSelectedAlert(null)}
+        onSaved={handlePlanModalSaved}
+      />
 
-        onSaved={handlePlanSavedFromTab}
+      <PlanMejoraModal
+        mode="edit"
+        plan={planEnEdicion}
+        onClose={() => setPlanEnEdicion(null)}
+        onSaved={handlePlanModalSaved}
+      />
 
+      <PlanEliminarModal
+        plan={planAEliminar}
+        onClose={() => setPlanAEliminar(null)}
+        onConfirm={handleConfirmEliminarPlan}
       />
 
     </div>

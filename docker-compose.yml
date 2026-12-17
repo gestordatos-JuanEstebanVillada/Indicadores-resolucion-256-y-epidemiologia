@@ -18,6 +18,9 @@ services:
       SCSE_DB_PORT: ${SCSE_DB_PORT:-1521}
       SCSE_DB_DATABASE: ${SCSE_DB_DATABASE}
     restart: unless-stopped
+    # Persistencia de evidencias PDF (sin Oracle). Descomente para conservar archivos al recrear el contenedor:
+    # volumes:
+    #   - ./uploads/planes_mejora:/app/uploads/planes_mejora
     healthcheck:
       test:
         [

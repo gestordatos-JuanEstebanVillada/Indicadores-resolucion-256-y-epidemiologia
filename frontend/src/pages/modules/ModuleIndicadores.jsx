@@ -27,6 +27,17 @@ import {
   recalculateVersionsFromApi,
 } from "../../utils/formatIndicator";
 import {
+  DEFAULT_DECIMAL_PLACES,
+  DEFAULT_FORMULA_FACTOR,
+  buildPersistedFormula,
+  clampDecimalPlaces,
+  parseFormulaDecimals,
+  parseFormulaFactor,
+  parseIndicatorFormulaConfig,
+  stripFormulaDisplayText,
+  syncFormulaMultiplier,
+} from "../../utils/indicatorFormula";
+import {
   MODULO_RESOLUCION_256,
   normalizeObservatorioForPayload,
 } from "../../utils/moduleConstants";
@@ -226,6 +237,8 @@ export default function Indicadores() {
   const [versions, setVersions] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [multiplicador, setMultiplicador] = useState(DEFAULT_FORMULA_FACTOR);
+  const [decimales, setDecimales] = useState(DEFAULT_DECIMAL_PLACES);
   const [newVersionFor, setNewVersionFor] = useState(null);
   const [startMonth, setStartMonth] = useState(9);
   const [message, setMessage] = useState("");
@@ -267,36 +280,89 @@ export default function Indicadores() {
     return () => document.removeEventListener("keydown", handleEscape);
   }, [editingId, newVersionFor, preview]);
 
+  function persistedFormulaFromForm(nextForm = form) {
+    return buildPersistedFormula(nextForm.formula, multiplicador, decimales);
+  }
+
   function startEditing(version) {
     setEditingId(version.id);
     setNewVersionFor(null);
-    const formula = version.formula || "";
+    const cfg = parseIndicatorFormulaConfig(version.formula || "");
     setForm({
       indicador: version.indicador || "",
-      formula,
+      formula: cfg.displayFormula,
       meta_institucional: version.meta_institucional || "",
       observatorio: version.observatorio || "",
       year: version.year,
     });
+    setMultiplicador(cfg.multiplicador);
+    setDecimales(cfg.decimales);
     const recalculatedRows = recalculateVersionIndicatorRows(version, emptyRows());
     setRows(recalculatedRows);
     setOriginalRows(recalculatedRows.map((row) => ({ ...row })));
     setMessage("");
   }
 
+  function handleMultiplicadorChange(nextFactor) {
+    const factor = nextFactor === 1000 ? 1000 : DEFAULT_FORMULA_FACTOR;
+    setMultiplicador(factor);
+    setForm((current) => {
+      const newFormula = syncFormulaMultiplier(current.formula, factor);
+      const nextForm = { ...current, formula: newFormula };
+      const persisted = buildPersistedFormula(newFormula, factor, decimales);
+      setRows((rowsCurrent) =>
+        recalculateRowsWithIndicator(
+          rowsCurrent,
+          persisted,
+          nextForm.indicador,
+          nextForm.meta_institucional
+        )
+      );
+      return nextForm;
+    });
+  }
+
+  function handleDecimalesChange(nextDecimals) {
+    const d = clampDecimalPlaces(nextDecimals);
+    setDecimales(d);
+    if (editingId !== null || newVersionFor !== null) {
+      setRows((rowsCurrent) =>
+        recalculateRowsWithIndicator(
+          rowsCurrent,
+          buildPersistedFormula(form.formula, multiplicador, d),
+          form.indicador,
+          form.meta_institucional
+        )
+      );
+    }
+  }
+
   function updateField(event) {
     const { name, value } = event.target;
-    const nextForm = { ...form, [name]: value };
+    let nextForm = { ...form, [name]: value };
+
+    if (name === "formula") {
+      const clean = stripFormulaDisplayText(value);
+      nextForm = { ...nextForm, formula: clean };
+      setMultiplicador(parseFormulaFactor(clean));
+      setDecimales(parseFormulaDecimals(value));
+    }
+
     setForm(nextForm);
 
     if (
       (name === "formula" || name === "indicador" || name === "meta_institucional")
       && (editingId !== null || newVersionFor !== null)
     ) {
+      const persisted = buildPersistedFormula(
+        nextForm.formula,
+        multiplicador,
+        decimales
+      );
       setRows((current) =>
         recalculateRowsWithIndicator(
           current,
-          nextForm.formula,
+          persisted,
           nextForm.indicador,
           nextForm.meta_institucional
         )
@@ -311,7 +377,7 @@ export default function Indicadores() {
         setRows((rowsCurrent) =>
           recalculateRowsWithIndicator(
             rowsCurrent,
-            nextForm.formula,
+            persistedFormulaFromForm(nextForm),
             nextForm.indicador,
             value
           )
@@ -328,10 +394,14 @@ export default function Indicadores() {
     }
     setIsSubmitting(true);
     try {
+      const formulaPayload = buildPersistedFormula(form.formula, multiplicador, decimales);
       const response = await apiFetch(`${indicadoresBase}/${editingId}`, {
         method: "PUT",
         body: JSON.stringify({
           ...form,
+          formula: formulaPayload,
+          multiplicador,
+          decimales,
           observatorio: normalizeObservatorioForPayload(form.observatorio),
           modulo: moduloCodigo,
           rows,
@@ -361,10 +431,14 @@ export default function Indicadores() {
     }
     setIsSubmitting(true);
     try {
+      const formulaPayload = buildPersistedFormula(form.formula, multiplicador, decimales);
       const response = await apiFetch(`${indicadoresBase}/${newVersionFor}/versiones`, {
         method: "POST",
         body: JSON.stringify({
           ...form,
+          formula: formulaPayload,
+          multiplicador,
+          decimales,
           observatorio: normalizeObservatorioForPayload(form.observatorio),
           modulo: moduloCodigo,
           mes_inicio: Number(startMonth),
@@ -403,15 +477,17 @@ export default function Indicadores() {
   function startNewVersion(version) {
     setNewVersionFor(version.calidad_id);
     setEditingId(null);
-    const formula = version.formula || "";
+    const cfg = parseIndicatorFormulaConfig(version.formula || "");
     setStartMonth(Math.min(version.mes_fin + 1, 12));
     setForm({
       indicador: version.indicador || "",
-      formula,
+      formula: cfg.displayFormula,
       meta_institucional: version.meta_institucional || "",
       observatorio: version.observatorio || "",
       year: version.year,
     });
+    setMultiplicador(cfg.multiplicador);
+    setDecimales(cfg.decimales);
     const recalculatedRows = recalculateVersionIndicatorRows(version, emptyRows());
     setRows(recalculatedRows);
     setOriginalRows(recalculatedRows.map((row) => ({ ...row })));
@@ -440,7 +516,7 @@ export default function Indicadores() {
       next[index].indicador_valor = calculateIndicatorValue(
         numerator,
         denominator,
-        form.formula,
+        persistedFormulaFromForm(),
         form.indicador,
         form.meta_institucional
       );
@@ -693,6 +769,10 @@ export default function Indicadores() {
               className="text-gray-600"
               value={form.meta_institucional}
               onChange={updateMetaInstitucional}
+              multiplicador={multiplicador}
+              onMultiplicadorChange={handleMultiplicadorChange}
+              decimales={decimales}
+              onDecimalesChange={handleDecimalesChange}
             />
             <label className="block text-sm text-gray-600">
               Observatorio
@@ -721,16 +801,17 @@ export default function Indicadores() {
                       <td className="px-3 py-2 text-gray-600">
                         {formatIndicatorRowDisplay(
                           row,
-                          form.formula,
+                          persistedFormulaFromForm(),
                           form.indicador,
-                          form.meta_institucional
+                          form.meta_institucional,
+                          decimales
                         )}
                       </td>
                       <td className="px-3 py-2">
                         <MesRequierePlanCell
                           row={row}
                           metaInstitucional={form.meta_institucional}
-                          formula={form.formula}
+                          formula={persistedFormulaFromForm()}
                           indicador={form.indicador}
                           value={row.requiere_plan}
                           onToggle={() => handleToggleRequierePlan(index)}

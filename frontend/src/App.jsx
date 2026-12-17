@@ -64,7 +64,7 @@ export default function App() {
                   <div className="p-8 text-center">
                     <img
                       src={logoLiga50}
-                      alt="Logo Liga Contra el Cáncer"
+                      alt="Logo Fundación La Liga Ama Salvar Vidas"
                       className="mx-auto w-100 h-auto"
                     />
                   </div>

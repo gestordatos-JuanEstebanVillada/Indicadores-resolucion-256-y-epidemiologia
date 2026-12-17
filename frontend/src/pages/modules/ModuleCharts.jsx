@@ -15,11 +15,13 @@ import {
 import { Bar, Line } from "react-chartjs-2";
 import { BarChart3, LineChart, TrendingUp } from "lucide-react";
 import {
+  formatChartIndicatorTooltipValue,
   formatIndicatorRowDisplay,
   recalculateVersionsFromApi,
   resolveIndicatorValue,
   toChartIndicatorDisplayValue,
 } from "../../utils/formatIndicator";
+import { parseFormulaDecimals } from "../../utils/indicatorFormula";
 import IncidenciasIndicadorBadge from "../../Components/IncidenciasIndicadorBadge";
 import {
   API_URL,
@@ -163,6 +165,7 @@ export default function IndicadoresCharts() {
   const [error, setError] = useState("");
   const [selectedKey, setSelectedKey] = useState("");
   const [selectedBarYear, setSelectedBarYear] = useState("");
+  const [selectedBehaviorYear, setSelectedBehaviorYear] = useState("ALL");
   const [incidencias, setIncidencias] = useState([]);
 
   useEffect(() => {
@@ -279,6 +282,32 @@ export default function IndicadoresCharts() {
     }
   }, [availableYears, selectedBarYear]);
 
+  useEffect(() => {
+    if (selectedBehaviorYear === "ALL") {
+      return;
+    }
+    const year = Number(selectedBehaviorYear);
+    if (!availableYears.includes(year)) {
+      setSelectedBehaviorYear("ALL");
+    }
+  }, [availableYears, selectedBehaviorYear, selectedKey]);
+
+  const behaviorYearsForChart = useMemo(() => {
+    if (selectedBehaviorYear === "ALL") {
+      return availableYears;
+    }
+    const year = Number(selectedBehaviorYear);
+    if (availableYears.includes(year)) {
+      return [year];
+    }
+    return availableYears;
+  }, [availableYears, selectedBehaviorYear]);
+
+  const behaviorSubtitle =
+    selectedBehaviorYear === "ALL"
+      ? "Comparativa anual mes a mes"
+      : `Comportamiento mensual · Año ${selectedBehaviorYear}`;
+
   const metaValue = useMemo(() => {
     if (!selectedGroup) {
       return null;
@@ -293,9 +322,13 @@ export default function IndicadoresCharts() {
       return { labels: MONTH_LABELS, datasets: [] };
     }
 
-    const datasets = availableYears.map((year, index) => {
+    const datasets = behaviorYearsForChart.map((year) => {
       const version = getVersionForYear(selectedGroup.versions, year);
-      const palette = YEAR_COLORS[index % YEAR_COLORS.length];
+      const colorIndex = availableYears.indexOf(year);
+      const palette =
+        YEAR_COLORS[
+          (colorIndex >= 0 ? colorIndex : 0) % YEAR_COLORS.length
+        ];
 
       return {
         label: `Indicador ${year}`,
@@ -341,7 +374,7 @@ export default function IndicadoresCharts() {
       labels: MONTH_LABELS,
       datasets,
     };
-  }, [selectedGroup, availableYears, metaValue]);
+  }, [selectedGroup, availableYears, behaviorYearsForChart, metaValue]);
 
   const barChartData = useMemo(() => {
     const year = Number(selectedBarYear);
@@ -377,6 +410,11 @@ export default function IndicadoresCharts() {
     };
   }, [selectedGroup, selectedBarYear]);
 
+  const chartIndicadorMeta =
+    selectedGroup?.versions?.[0]?.meta_institucional ?? "";
+  const chartIndicadorFormula = selectedGroup?.versions?.[0]?.formula ?? "";
+  const chartDecimalPlaces = parseFormulaDecimals(chartIndicadorFormula);
+
   const lineChartOptions = useMemo(
     () => ({
       ...baseChartOptions,
@@ -395,7 +433,12 @@ export default function IndicadoresCharts() {
                 return `${context.dataset.label}: Sin dato`;
               }
 
-              return `${context.dataset.label}: ${Number(value).toFixed(1)}`;
+              const formatted = formatChartIndicatorTooltipValue(
+                value,
+                chartIndicadorMeta,
+                chartIndicadorFormula
+              );
+              return `${context.dataset.label}: ${formatted}`;
             },
           },
         },
@@ -408,7 +451,16 @@ export default function IndicadoresCharts() {
         y: {
           beginAtZero: true,
           grid: { color: "rgba(229, 231, 235, 0.8)" },
-          ticks: { font: { size: 11 } },
+          ticks: {
+            font: { size: 11 },
+            callback(value) {
+              const num = Number(value);
+              if (!Number.isFinite(num)) {
+                return "";
+              }
+              return num.toFixed(chartDecimalPlaces);
+            },
+          },
           title: {
             display: true,
             text: "Valor del indicador",
@@ -417,7 +469,7 @@ export default function IndicadoresCharts() {
         },
       },
     }),
-    []
+    [chartDecimalPlaces, chartIndicadorFormula, chartIndicadorMeta]
   );
 
   const barChartOptions = useMemo(() => {
@@ -553,22 +605,45 @@ export default function IndicadoresCharts() {
               className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
               data-tour="graficos-chart-comportamiento"
             >
-              <div className="mb-4 flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-pink-50">
-                  <LineChart size={20} className="text-pink-600" />
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-pink-50">
+                    <LineChart size={20} className="text-pink-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-gray-800">
+                      Comportamiento del indicador
+                    </h3>
+                    <p className="text-sm text-gray-500">{behaviorSubtitle}</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-semibold text-gray-800">
-                    Comportamiento del indicador
-                  </h3>
-                  <p className="text-sm text-gray-500">
-                    Comparativa anual mes a mes
-                  </p>
-                </div>
+
+                <label className="text-sm text-gray-600">
+                  Año
+                  <select
+                    data-tour="graficos-select-anio-comportamiento"
+                    value={selectedBehaviorYear}
+                    onChange={(event) =>
+                      setSelectedBehaviorYear(event.target.value)
+                    }
+                    className="ml-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-800 outline-none focus:border-pink-400 focus:ring-2 focus:ring-pink-100"
+                  >
+                    <option value="ALL">Todos los años</option>
+                    {availableYears.map((year) => (
+                      <option key={year} value={year}>
+                        {year}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
 
               <div className="h-80">
-                <Line data={lineChartData} options={lineChartOptions} />
+                <Line
+                  key={`${selectedGroup?.key ?? ""}-${selectedBehaviorYear}`}
+                  data={lineChartData}
+                  options={lineChartOptions}
+                />
               </div>
             </div>
 

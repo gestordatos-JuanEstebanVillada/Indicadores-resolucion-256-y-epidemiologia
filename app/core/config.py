@@ -62,6 +62,21 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("TABLEAU_USERNAME", "VITE_TABLEAU_USERNAME"),
     )
 
+    planes_mejora_upload_dir: str = "uploads/planes_mejora"
+    max_pdf_size_mb: int = Field(
+        default=10,
+        validation_alias=AliasChoices("MAX_PDF_SIZE_MB", "max_pdf_size_mb"),
+    )
+
+    gmail_user: str = Field(default="", validation_alias="GMAIL_USER")
+    gmail_client_id: str = Field(default="", validation_alias="GMAIL_CLIENT_ID")
+    gmail_client_secret: str = Field(
+        default="", validation_alias="GMAIL_CLIENT_SECRET"
+    )
+    gmail_refresh_token: str = Field(
+        default="", validation_alias="GMAIL_REFRESH_TOKEN"
+    )
+
     @property
     def database_url(self) -> str:
         return (
