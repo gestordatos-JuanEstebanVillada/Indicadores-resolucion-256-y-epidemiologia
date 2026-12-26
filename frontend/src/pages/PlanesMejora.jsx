@@ -58,6 +58,10 @@ const ESTADO_FILTROS = [
 
 
 
+function planHasCorreos(plan) {
+  return Array.isArray(plan?.correos) && plan.correos.length > 0;
+}
+
 function estadoLabel(estado) {
 
   const value = (estado || "PENDIENTE").toUpperCase();
@@ -1171,10 +1175,16 @@ export default function PlanesMejora() {
 
                           <div>{plan.responsable_nombre}</div>
 
-                          <div className="text-xs text-gray-500">
-                            {(plan.correos?.length
+                          <div
+                            className={`text-xs ${
+                              planHasCorreos(plan)
+                                ? "text-gray-500"
+                                : "text-gray-400 italic"
+                            }`}
+                          >
+                            {planHasCorreos(plan)
                               ? plan.correos.join(", ")
-                              : plan.responsable_correo) || "—"}
+                              : "Sin correo"}
                           </div>
 
                         </td>
@@ -1210,10 +1220,17 @@ export default function PlanesMejora() {
                               <>
                                 <button
                                   type="button"
-                                  title="Reenviar correo del plan"
-                                  disabled={resendingPlanId === plan.id}
+                                  title={
+                                    planHasCorreos(plan)
+                                      ? "Reenviar correo del plan"
+                                      : "Este plan no tiene correos registrados. Edítalo para agregar uno."
+                                  }
+                                  disabled={
+                                    resendingPlanId === plan.id
+                                    || !planHasCorreos(plan)
+                                  }
                                   onClick={() => handleResendPlanEmail(plan)}
-                                  className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white p-1.5 text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-60"
+                                  className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white p-1.5 text-gray-700 shadow-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                   {resendingPlanId === plan.id ? (
                                     <Loader2 size={14} className="animate-spin" />

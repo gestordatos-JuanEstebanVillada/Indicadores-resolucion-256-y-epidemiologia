@@ -10,6 +10,16 @@ LALIGA_EMAIL_RE = re.compile(
 
 RESPONSABLE_CORREO_MAX_LEN = 250
 
+# Oracle RESPONSABLE_CORREO es NOT NULL; "" se interpreta como NULL (ORA-01400).
+EMPTY_CORREO_ORACLE_MARKER = "__SIN_CORREO__"
+
+
+def is_empty_correo_storage(value: str | None) -> bool:
+    if value is None:
+        return True
+    stripped = value.strip()
+    return stripped == "" or stripped == EMPTY_CORREO_ORACLE_MARKER
+
 
 def normalize_laliga_email(value: str) -> str:
     return (value or "").strip().lower()
@@ -35,10 +45,16 @@ def dedupe_preserve_order(items: list[str]) -> list[str]:
 
 
 def parse_correos_csv(stored: str | None) -> list[str]:
-    if not stored:
+    if is_empty_correo_storage(stored):
         return []
     parts = re.split(r"[,;\s]+", stored.strip())
-    return dedupe_preserve_order([p for p in parts if p])
+    return dedupe_preserve_order(
+        [
+            p
+            for p in parts
+            if p and p != EMPTY_CORREO_ORACLE_MARKER
+        ]
+    )
 
 
 def validate_laliga_correos_list(raw_items: list[str]) -> tuple[list[str], list[str]]:

@@ -7,8 +7,10 @@ from pathlib import Path
 from typing import Any
 
 from app.modules.calidad.laliga_email import (
+    EMPTY_CORREO_ORACLE_MARKER,
     RESPONSABLE_CORREO_MAX_LEN,
     dedupe_preserve_order,
+    is_empty_correo_storage,
     parse_correos_csv,
 )
 from app.modules.calidad.planes_pdf_storage import ensure_upload_dir, storage_key
@@ -84,6 +86,9 @@ def persist_plan_correos(
     correos: list[str],
 ) -> str:
     ordered = dedupe_preserve_order(correos)
+    if not ordered:
+        delete_correos_overflow(modulo, indicador_id, anio, mes)
+        return EMPTY_CORREO_ORACLE_MARKER
     joined = ", ".join(ordered)
     if len(joined) <= RESPONSABLE_CORREO_MAX_LEN:
         delete_correos_overflow(modulo, indicador_id, anio, mes)
@@ -108,6 +113,8 @@ def resolve_plan_correos(
     stored_column: str | None,
 ) -> list[str]:
     overflow = load_correos_overflow(modulo, indicador_id, anio, mes)
-    if overflow:
+    if overflow is not None:
         return overflow
+    if is_empty_correo_storage(stored_column):
+        return []
     return parse_correos_csv(stored_column)

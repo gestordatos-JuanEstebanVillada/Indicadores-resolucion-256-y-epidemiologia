@@ -7,6 +7,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.calidad.planes_pdf_router import router as planes_pdf_router
 from app.modules.calidad.planes_router import router as planes_router
 from app.modules.calidad.planes_pdf_storage import ensure_upload_dir
+from app.modules.calidad.observaciones_router import router as observaciones_router
 from app.modules.calidad.router import router as calidad_router
 from app.modules.iaas.router import router as iaas_router
 from app.modules.tableau.router import router as tableau_router
@@ -33,6 +34,11 @@ app.add_middleware(
 app.include_router(
     auth_router,
     prefix=settings.api_prefix
+)
+
+app.include_router(
+    observaciones_router,
+    prefix=settings.api_prefix,
 )
 
 app.include_router(

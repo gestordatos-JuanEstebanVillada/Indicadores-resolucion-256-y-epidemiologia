@@ -33,9 +33,11 @@ from app.modules.auth.module_access import (
     resolver_filtro_modulo,
 )
 from app.modules.auth.permissions import assert_escritura_modulo_codigo
+from app.modules.calidad.laliga_email import is_empty_correo_storage
 from app.modules.calidad.plan_email_helpers import (
     collect_correos_from_payload,
     correos_for_plan_row,
+    empty_correo_resultado,
     oracle_value_for_correos,
     try_send_plan_email,
 )
@@ -293,20 +295,29 @@ def crear_plan_mejora(
         ),
         detalle=(
             f"Creó plan de mejora para indicador id={payload.calidad_id}, "
-            f"año {payload.year}, mes {payload.mes} ({MONTH_LABELS.get(payload.mes, payload.mes)})"
+            f"año {payload.year}, mes {payload.mes} "
+            f"({MONTH_LABELS.get(payload.mes, payload.mes)})"
+            + (
+                ""
+                if correos
+                else ". Sin destinatarios; sin envío de correo"
+            )
         ),
     )
     db.commit()
     db.refresh(plan)
 
-    email_result = try_send_plan_email(
-        db,
-        plan=plan,
-        quality=quality,
-        destinatarios=correos,
-        actor=actor,
-        indicador_nombre=quality.indicador,
-    )
+    if correos:
+        email_result = try_send_plan_email(
+            db,
+            plan=plan,
+            quality=quality,
+            destinatarios=correos,
+            actor=actor,
+            indicador_nombre=quality.indicador,
+        )
+    else:
+        email_result = empty_correo_resultado()
 
     return PlanMejoraOperacionOut(
         plan_guardado=True,
@@ -396,7 +407,11 @@ def actualizar_plan_mejora(
                 f"Actualizó plan id={plan.id} indicador={plan.calidad_id} "
                 f"{plan.year}-{plan.mes:02d}. Campos: "
                 f"{', '.join(cambios) if cambios else 'sin cambios detectados'}. "
-                f"Correo: {'sí' if payload.enviar_correo else 'no'}"
+                + (
+                    "Correo: no (sin destinatarios)"
+                    if not correos
+                    else f"Correo: {'sí' if payload.enviar_correo else 'no'}"
+                )
             ),
         )
         db.commit()
@@ -410,6 +425,14 @@ def actualizar_plan_mejora(
 
     email_result = None
     if payload.enviar_correo:
+        if not correos:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "Agregue al menos un correo @laliga.org.co "
+                    "para enviar el plan por correo."
+                ),
+            )
         email_result = try_send_plan_email(
             db,
             plan=plan,
@@ -535,7 +558,10 @@ def reenviar_correo_plan_mejora(
     if not destinatarios:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="El plan no tiene destinatarios @laliga.org.co registrados.",
+            detail=(
+                "Este plan no tiene correos @laliga.org.co registrados. "
+                "Edítelo para agregar destinatarios antes de reenviar."
+            ),
         )
 
     email_result = try_send_plan_email(
@@ -611,6 +637,9 @@ def _plan_to_listado(
         )
     pdf_meta = PlanPdfPublicMeta(**pdf_raw) if pdf_raw else None
     correos = correos_for_plan_row(plan)
+    resp_correo_column = plan.responsable_correo or ""
+    if not correos or is_empty_correo_storage(resp_correo_column):
+        resp_correo_column = ""
     return PlanMejoraListadoOut(
         id=plan.id,
         calidad_id=plan.calidad_id,
@@ -623,7 +652,7 @@ def _plan_to_listado(
         meta_institucional=plan.meta_institucional,
         observaciones=str(plan.observaciones or ""),
         responsable_nombre=plan.responsable_nombre,
-        responsable_correo=plan.responsable_correo,
+        responsable_correo=resp_correo_column,
         correos=correos,
         fecha_cumplimiento=plan.fecha_cumplimiento,
         estado=(plan.estado or "PENDIENTE").upper(),

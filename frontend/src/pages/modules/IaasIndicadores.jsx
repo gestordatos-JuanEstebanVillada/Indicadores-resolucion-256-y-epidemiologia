@@ -14,6 +14,12 @@ import {
 import ModalOverlay from "../../Components/ModalOverlay";
 import MetaInstitucionalFields from "../../Components/calidad/MetaInstitucionalFields";
 import MesRequierePlanCell from "../../Components/MesRequierePlanCell";
+import IndicadorObservacionModal from "../../Components/calidad/IndicadorObservacionModal";
+import ObservacionMesButton from "../../Components/calidad/ObservacionMesButton";
+import {
+  fetchObservacionesMap,
+  observacionClave,
+} from "../../utils/indicadorObservaciones";
 import { dispatchIncumplimientosRefresh } from "../../utils/incumplimientosEvents";
 import { attemptToggleRequierePlanInRows } from "../../utils/attemptToggleRequierePlan";
 import { buildVersionUpdatePayload } from "../../utils/requierePlanRows";
@@ -246,6 +252,8 @@ export default function IaasIndicadores() {
   const [rows, setRows] = useState(emptyRows());
   const [originalRows, setOriginalRows] = useState(emptyRows());
   const [preview, setPreview] = useState(null);
+  const [observacionesMap, setObservacionesMap] = useState({});
+  const [observacionTarget, setObservacionTarget] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   async function loadVersions() {
@@ -270,6 +278,7 @@ export default function IaasIndicadores() {
 
     function handleEscape(event) {
       if (event.key !== "Escape") return;
+      if (observacionTarget) return;
       setEditingId(null);
       setNewVersionFor(null);
       setPreview(null);
@@ -277,7 +286,7 @@ export default function IaasIndicadores() {
 
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, [editingId, newVersionFor, preview]);
+  }, [editingId, newVersionFor, preview, observacionTarget]);
 
   function persistedFormulaFromForm(nextForm = form) {
     return buildPersistedFormula(nextForm.formula, multiplicador, decimales);
@@ -502,6 +511,42 @@ export default function IaasIndicadores() {
 
   function closePreview() {
     setPreview(null);
+    setObservacionTarget(null);
+    setObservacionesMap({});
+  }
+
+  useEffect(() => {
+    if (!preview?.length) {
+      return undefined;
+    }
+    const ids = [...new Set(preview.map((v) => v.calidad_id).filter(Boolean))];
+    let cancelled = false;
+    fetchObservacionesMap(ids)
+      .then((map) => {
+        if (!cancelled) {
+          setObservacionesMap(map);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setObservacionesMap({});
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [preview]);
+
+  function handleObservacionSaved(clave, data) {
+    setObservacionesMap((current) => {
+      const next = { ...current };
+      if (data?.tiene_observacion && data.observacion) {
+        next[clave] = data.observacion;
+      } else {
+        delete next[clave];
+      }
+      return next;
+    });
   }
 
   function closeOnBackdrop(event, close) {
@@ -949,6 +994,7 @@ export default function IaasIndicadores() {
                           <th className="px-3 py-2">Denominador</th>
                           <th className="px-3 py-2">Indicador</th>
                           <th className="px-3 py-2">Requiere plan</th>
+                          <th className="px-3 py-2 text-center">Observación</th>
                         </tr>
                       </thead>
 
@@ -1011,6 +1057,35 @@ export default function IaasIndicadores() {
                                 }
                               />
                             </td>
+                            <td className="px-3 py-2 text-center">
+                              <ObservacionMesButton
+                                mesNombre={months[index]}
+                                tieneTexto={Boolean(
+                                  observacionesMap[
+                                    observacionClave(version.calidad_id, row.month)
+                                  ]?.texto
+                                )}
+                                texto={
+                                  observacionesMap[
+                                    observacionClave(version.calidad_id, row.month)
+                                  ]?.texto
+                                }
+                                dataTour={
+                                  sortVersionsByYearDesc(preview).findIndex(
+                                    (v) => v.id === version.id
+                                  ) === 0 && index === 0
+                                    ? "modal-btn-observacion"
+                                    : undefined
+                                }
+                                onClick={() =>
+                                  setObservacionTarget({
+                                    version,
+                                    row,
+                                    monthLabel: months[index],
+                                  })
+                                }
+                              />
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -1023,6 +1098,27 @@ export default function IaasIndicadores() {
           </div>
         </ModalOverlay>
       )}
+
+      <IndicadorObservacionModal
+        open={Boolean(observacionTarget)}
+        onClose={() => setObservacionTarget(null)}
+        version={observacionTarget?.version}
+        row={observacionTarget?.row}
+        monthLabel={observacionTarget?.monthLabel}
+        moduloLabel={moduloCodigo}
+        entry={
+          observacionTarget
+            ? observacionesMap[
+                observacionClave(
+                  observacionTarget.version.calidad_id,
+                  observacionTarget.row.month
+                )
+              ]
+            : null
+        }
+        canEdit={canMutate}
+        onSaved={handleObservacionSaved}
+      />
     </div>
   );
 }

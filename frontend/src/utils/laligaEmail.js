@@ -1,6 +1,9 @@
 const LALIGA_EMAIL_RE =
   /^[a-z0-9](?:[a-z0-9._+-]{0,62}[a-z0-9])?@laliga\.org\.co$/;
 
+/** Marcador interno en Oracle (columna NOT NULL); no es un correo real. */
+export const EMPTY_CORREO_ORACLE_MARKER = "__SIN_CORREO__";
+
 export function normalizeLaligaEmail(value) {
   return String(value ?? "").trim().toLowerCase();
 }
@@ -63,7 +66,17 @@ export function splitValidAndInvalidCorreos(stored) {
 
 export function parseStoredCorreos(stored) {
   if (Array.isArray(stored)) {
-    return dedupeEmailsPreserveOrder(stored.filter(Boolean));
+    return dedupeEmailsPreserveOrder(
+      stored.filter(
+        (x) => x && x !== EMPTY_CORREO_ORACLE_MARKER
+      )
+    );
   }
-  return dedupeEmailsPreserveOrder(splitEmailTokens(stored));
+  const raw = String(stored ?? "").trim();
+  if (!raw || raw === EMPTY_CORREO_ORACLE_MARKER) {
+    return [];
+  }
+  return dedupeEmailsPreserveOrder(
+    splitEmailTokens(stored).filter((x) => x !== EMPTY_CORREO_ORACLE_MARKER)
+  );
 }

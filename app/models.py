@@ -1,6 +1,7 @@
 from datetime import date
 
 from sqlalchemy import Date, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.oracle import CLOB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import DateTime, Numeric
 from sqlalchemy.sql import func
@@ -159,6 +160,24 @@ class IntranetCalidadVersion(Base):
     mes_fin: Mapped[int] = mapped_column(Integer, nullable=False, default=12)
     created_at: Mapped[str | None] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[str | None] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class IntranetCalidadObsMensual(Base):
+    __tablename__ = "INTRANET_CALIDAD_OBS_MENSUAL"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    calidad_id: Mapped[int] = mapped_column(
+        ForeignKey("INTRANET_CALIDAD.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    modulo: Mapped[str] = mapped_column(String(50), nullable=False)
+    year: Mapped[int] = mapped_column("YEAR", Integer, nullable=False)
+    mes: Mapped[int] = mapped_column(Integer, nullable=False)
+    observacion: Mapped[str | None] = mapped_column(CLOB, nullable=True)
+    updated_by: Mapped[str | None] = mapped_column(String(250))
+    updated_at: Mapped[str | None] = mapped_column(
+        DateTime, server_default=func.now()
+    )
 
 
 class IntranetPlanMejora(Base):

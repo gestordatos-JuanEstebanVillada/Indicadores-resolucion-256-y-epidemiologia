@@ -124,8 +124,14 @@ export default function PlanMejoraModal({
   }
 
   function validateBeforeSave() {
-    const finalCorreos =
-      emailsRef.current?.commitPending?.() ?? correos;
+    const committed = emailsRef.current?.commitPending?.();
+    if (committed === null) {
+      setError(
+        "Hay un correo inválido en el campo. Corríjalo, agréguelo con Enter o vacíe el texto antes de guardar."
+      );
+      return null;
+    }
+    const finalCorreos = committed ?? correos;
 
     if (legacyInvalid.length > 0) {
       setError(
@@ -143,13 +149,12 @@ export default function PlanMejoraModal({
       return null;
     }
 
-    if (!finalCorreos.length) {
-      setError("Agregue al menos un correo @laliga.org.co.");
-      return null;
-    }
-
     setCorreos(finalCorreos);
     return finalCorreos;
+  }
+
+  function toastSavedWithoutEmail() {
+    toast.success("Plan de mejora guardado (sin envío de correo).");
   }
 
   async function handleCreateSubmit(event) {
@@ -187,7 +192,11 @@ export default function PlanMejoraModal({
       }
 
       const data = await response.json();
-      notifyEmailOutcome(data, finalCorreos.length);
+      if (finalCorreos.length === 0) {
+        toastSavedWithoutEmail();
+      } else {
+        notifyEmailOutcome(data, finalCorreos.length);
+      }
       onSaved?.({ mode: "create", alert, data });
       dispatchIncumplimientosRefresh();
       onClose();
@@ -219,6 +228,8 @@ export default function PlanMejoraModal({
       if (data.plan_actualizado) {
         if (enviarCorreo) {
           notifyEmailOutcome(data, finalCorreos.length);
+        } else if (finalCorreos.length === 0) {
+          toastSavedWithoutEmail();
         } else {
           toast.success("Cambios guardados correctamente.");
         }
@@ -243,7 +254,7 @@ export default function PlanMejoraModal({
       toast.success(
         `Plan guardado y correo enviado a ${n} destinatario${n === 1 ? "" : "s"}.${pdfNote}`
       );
-    } else {
+    } else if (data.correo_error) {
       toast(
         data.correo_error
           || "El plan se guardó, pero no se pudo enviar el correo. Puede reenviarlo desde seguimiento.",
@@ -251,6 +262,8 @@ export default function PlanMejoraModal({
       );
     }
   }
+
+  const canResendFromModal = correos.length > 0;
 
   return (
     <ModalOverlay onBackdropClick={onClose}>
@@ -335,6 +348,8 @@ export default function PlanMejoraModal({
           <EmailsTagInput
             ref={emailsRef}
             id="plan-correos"
+            label="Correos (opcional)"
+            helpText='Opcional. Si agregas correos, deben ser @laliga.org.co. Presiona Enter, coma o "Agregar".'
             value={correos}
             onChange={setCorreos}
             disabled={saving}
@@ -388,7 +403,12 @@ export default function PlanMejoraModal({
                 </button>
                 <button
                   type="button"
-                  disabled={saving}
+                  disabled={saving || !canResendFromModal}
+                  title={
+                    canResendFromModal
+                      ? "Guardar cambios y enviar correo a los destinatarios"
+                      : "Agrega al menos un correo @laliga.org.co para enviar"
+                  }
                   onClick={() => handleEditSave(true)}
                   className="inline-flex items-center gap-2 rounded-lg bg-pink-600 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:opacity-60"
                 >
@@ -411,7 +431,7 @@ export default function PlanMejoraModal({
                 {saving ? (
                   <>
                     <Loader2 size={16} className="animate-spin" />
-                    Guardando y enviando…
+                    Guardando…
                   </>
                 ) : (
                   "Guardar plan de mejora"

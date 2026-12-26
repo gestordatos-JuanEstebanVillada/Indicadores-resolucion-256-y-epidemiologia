@@ -81,6 +81,19 @@ const EmailsTagInput = forwardRef(function EmailsTagInput(
       if (!draft.trim()) {
         return emails;
       }
+      const tokens = splitEmailTokens(draft);
+      for (const token of tokens) {
+        const normalized = normalizeLaligaEmail(token);
+        if (!normalized) {
+          continue;
+        }
+        if (!isValidLaligaEmail(normalized)) {
+          setInlineError(
+            `Correo no permitido (solo @laliga.org.co): ${token}`
+          );
+          return null;
+        }
+      }
       return tryAddDraft();
     },
     getEmails() {

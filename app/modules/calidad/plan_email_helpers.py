@@ -36,12 +36,16 @@ def collect_correos_from_payload(
                 "invalidos": invalid,
             },
         )
-    if not valid:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Debe indicar al menos un correo @laliga.org.co.",
-        )
     return valid
+
+
+def empty_correo_resultado() -> PlanCorreoResultado:
+    return PlanCorreoResultado(
+        correo_enviado=False,
+        destinatarios=[],
+        adjunto_pdf=None,
+        correo_error=None,
+    )
 
 
 def audit_email_attempt(
